@@ -1,0 +1,134 @@
+# Skill `abschlussarbeit`
+
+Begleiter für Fachinformatiker/-innen Systemintegration (Ausbildung und Umschulung, AO 2020) bei schulischen Facharbeiten, dem IHK-Abschlussprojekt und technischen Dokumentationen. Schwerpunkt sind die Vorgaben der IHK zu Leipzig, Stand 23.10.2026.
+
+Der Skill ist ein Arbeits-, Lern- und Review-Assistent. Projekte erfindet er nicht.
+
+## Installation
+
+**Claude Code (persönlich, alle Projekte):**
+
+```bash
+ln -s /Volumes/T7/Projekte/facharbeit/abschlussarbeit ~/.claude/skills/abschlussarbeit
+# optional: die Modi als echte Slash-Commands
+mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
+```
+
+**Nur für ein Projekt:** den Ordner nach `<projekt>/.claude/skills/abschlussarbeit` kopieren, die Commands nach `<projekt>/.claude/commands/`.
+
+**Claude.ai (Skills hochladen):** den Ordner zippen (`zip -r abschlussarbeit.zip abschlussarbeit -x '*/tests/runs/*'`) und unter Einstellungen → Skills hochladen. Die Skripte brauchen dort die Code-Ausführung; Slash-Commands gibt es auf Claude.ai nicht, die Modi werden per Text aufgerufen („/fisi-review …“ oder „prüf meine Doku“).
+
+**Voraussetzungen:**
+
+| Für | Benötigt |
+|---|---|
+| Skripte | Python 3.10 oder neuer, nur Standardbibliothek |
+| DOCX/ODT als Prüfeingabe | Pandoc |
+| PDF als Prüfeingabe (nur mit Textebene) | `pdftotext` aus poppler (`brew install poppler`) |
+| DOCX- und HTML-Export | Pandoc |
+| PDF-Export | zusätzlich TeX Live mit LuaLaTeX und der Schrift Libertinus |
+| Gerenderte Diagramme (optional) | mermaid-cli |
+
+## Nutzung
+
+Der Skill springt bei Anliegen wie „Projektantrag prüfen“, „Facharbeit über VLANs planen“ oder „Fachgespräch üben“ an.
+
+| Modus | Beispiel |
+|---|---|
+| `/fisi-plan` | `/fisi-plan Ich will ein Backup-Konzept für unsere Proxmox-Umgebung als IHK-Projekt machen` |
+| `/fisi-write` | `/fisi-write Kapitel 4.2 Entscheidung – hier meine Notizen: …` |
+| `/fisi-ihk` | `/fisi-ihk antrag.md` |
+| `/fisi-techcheck` | `/fisi-techcheck doku.md` |
+| `/fisi-review` | `/fisi-review doku.md` |
+| `/fisi-redteam` | `/fisi-redteam doku.md` |
+| `/fisi-fachgespraech` | `/fisi-fachgespraech doku.md` |
+| `/fisi-sources` | `/fisi-sources doku.md` |
+| `/fisi-export` | `/fisi-export doku.md pdf` |
+
+**Typischer Ablauf beim IHK-Projekt:**
+
+1. `/fisi-plan`: Projektfähigkeit prüfen und eine Projektakte anlegen.
+2. Antrag schreiben, dann mit `/fisi-ihk` prüfen.
+3. Während der Durchführung `templates/projekttagebuch.md` führen und Nachweise sofort sichern.
+4. Doku abschnittsweise mit `/fisi-write` erarbeiten.
+5. Prüfen mit `/fisi-techcheck`, dann `/fisi-review`, dann `/fisi-redteam`.
+6. `/fisi-export` ausführen und die Leipziger Reihenfolge zusammensetzen.
+7. Mit `/fisi-fachgespraech` mehrmals üben.
+
+Die Skripte lassen sich auch direkt aufrufen:
+
+```bash
+python3 scripts/check_antrag.py antrag.md          # Stundensummen, Rahmen, Puffer, Themenabdeckung (auch .docx/.pdf)
+python3 scripts/check_doc.py doku.md --max-pages 25
+python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
+python3 scripts/wirtschaftlichkeit.py nwa nwa.csv
+scripts/export.sh doku.md pdf
+```
+
+## Prüfskripte: Formate und Exit-Codes
+
+`check_antrag.py` und `check_doc.py` lesen `.md`/`.txt` direkt, `.docx`/`.odt`/`.rtf`/`.html` über Pandoc und `.pdf` über `pdftotext` (nur mit Textebene; Scans werden abgelehnt). Bei konvertierten Formaten warnt die Ausgabe: Tabellen, Spalten, Layout und Seitenzahlen können verloren gehen; Summenbefunde am Original gegenprüfen. Stundenangaben in PDFs brauchen eine Einheit (h, Std., Stunden).
+
+| Exit | `check_antrag.py` | `check_doc.py` |
+|---|---|---|
+| 0 | kein Rechen-/Rahmenbefund (P-A/P-H). **Nicht** „Antrag bestanden“ | Lauf erfolgreich. **Nicht** „abgabefertig“ |
+| 1 | Rechen- oder Rahmenbefund (Summenfehler, Rahmen überschritten, keine Stunden erkannt); mit `--strict` auch jeder Befund der Stufen P-A, P-H, V (Inhalt, Präsentationsmittel, Textfehler). Stufe E nie | nur mit `--strict`: offene Platzhalter oder mögliche Geheimnisse |
+| 2 | Eingabe-/Umgebungsfehler: nichts geprüft | wie links |
+
+Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. Profil von `check_antrag.py`: FISI, IHK zu Leipzig, Rahmen 40 h; für andere Berufe/Kammern `--max-stunden` setzen. Weniger als der Rahmen ist kein Fehler.
+
+## Aufbau
+
+```
+SKILL.md                 Einstieg: Grundsätze, Ablauf, Modus-Tabelle
+references/              nur bei Bedarf geladen
+  modi.md                Ablauf aller neun Modi
+  ihk-anforderungen.md   verifizierte IHK-Leipzig-/VO-Vorgaben mit Status und Quellen
+  antragspruefung-leipzig.md  Beanstandungskatalog der Leipziger Prüfer (Hinweis/Ablehnung), Puffer-Regel, Lehren aus Beispielanträgen
+  dokumentarten.md       Struktur und Qualitätsregeln für die Arten A–D
+  qualitaetspruefung.md  12-Kriterien-Rubrik, Schweregrade, Berichtsformat
+  techcheck.md           Prüfregeln und typische Fachfehler
+  wirtschaftlichkeit.md  Rechenwege (Kosten, Amortisation, TCO, NWA)
+  fachgespraech.md       Simulation, Fragenkatalog, Bewertungsskala
+  schreibstil.md         Niveau, roter Faden, Floskelliste
+  integritaet.md         Eigenleistung, KI-Kennzeichnung, Erfindungsverbot
+  quellen.md             Quellenrangfolge und Prüfraster
+  checklisten.md         Antrag, Doku, Präsentation, Facharbeit, technische Doku
+  export.md              Pandoc-Export
+templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)
+examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag)
+scripts/                 check_doc.py, check_antrag.py (gemeinsamer Lader _textload.py), wirtschaftlichkeit.py, export.sh
+commands/                Slash-Commands für die neun Modi
+research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
+evals/evals.json         Testszenarien mit Prüfkriterien (12), evals/trigger.json Trigger-Set
+tests/                   Testdokumente, Skript-Regressionstests, Testbericht
+```
+
+## Bekannte Einschränkungen
+
+- **Antragsfelder:** Die Pflichtfelder des Leipziger Online-Antrags sind nicht verifiziert, weil das Portal eine Anmeldung verlangt. Die Feldreihenfolge ist aus der Prüfer-Checkliste (L-CL) und zwei Beispielanträgen erschlossen. Der Skill prüft den Mindestinhalt nach VO § 20 und den Beanstandungskatalog der Prüfer (Status P). Kopiere die Feldliste aus dem Portal in den Chat.
+- **Prüfer-Checkliste (L-CL):** Sie ist eine interne Arbeitshilfe ohne Datum und ausdrücklich keine strikte Vorgabe. Der Skill behandelt sie als Prüferpraxis (P), nicht als Verordnung. Die Beispielanträge (Sommer 2026) liegen bewusst nicht im Skill, weil sie persönliche Daten enthalten; nur die verallgemeinerten Lehren stehen in `antragspruefung-leipzig.md`.
+- **`check_antrag.py`:** Die Stichwortprüfung zeigt nur, ob ein Thema vorkommt, nicht, ob es gut behandelt ist. Erwartet Stunden als „(2 h)“, „– 12 Stunden“ oder als Tabellenspalte.
+- **Offene Leipziger Punkte:**
+  - die Rechtsgrundlage der 30-Punkte-Hürde
+  - Ränder
+  - die Zählweise bei „Genehmigung mit Auflage“ nach wiederholt fehlerhaftem Antrag
+  - was „Bezugsquelle“ bei der KI-Kennzeichnung genau umfasst
+
+  Der Skill markiert diese Punkte als NV.
+- **Schulische Facharbeiten:** Es gibt keine landesweite sächsische Vorgabe. Die Vorgaben kommen immer von der Lehrkraft.
+- **Andere IHKs:** Sie werden nur über die Grundsätze und die Verordnung abgedeckt, regionale Details fehlen.
+- **Seitenschätzung:** `check_doc.py` schätzt die Seitenzahl über die Wortzahl. Verbindlich zählt nur das exportierte PDF.
+- **Grenzen von `check_doc.py`:** Die Floskel- und Belegprüfung ist eine Heuristik mit falsch-positiven und falsch-negativen Treffern. Fachliche Richtigkeit prüft sie nicht.
+- **Export:** Die Leipziger PDF-Reihenfolge mit Antrag, Nachweisblatt und getrennt gezählter Kunden-/Admindoku entsteht nicht in einem Pandoc-Lauf. Die Teile müssen zusammengefügt werden. Mermaid wird nur mit installiertem Filter gerendert.
+- **Ohne Internetzugang:** Der Skill bleibt beim Stand der Referenz. Herstellerdetails wie Lizenzpreise oder Defaults muss er dann als `[[PRÜFEN]]` markieren.
+- **Bewertungen:** Sie sind immer Simulationen, keine Notenprognose.
+
+## Wartung
+
+- **Regelmäßig prüfen:** Rufe mindestens einmal im Jahr und vor jeder Prüfungssaison (Februar und August) die Quellen L-149, L-111, L-KI, L-TK und L-NW neu ab. Passe danach `references/ihk-anforderungen.md` an, mit neuem Recherchestand und neuer Datei in `research/`.
+- **Neue Ausbildungsordnung:** Ersetze VO-Abschnitt 1 und 2 komplett und prüfe alle Stellen mit „40 Stunden“ bzw. „30 min“ (`grep -rn "40 h\|40 Stunden\|30 min" .`).
+- **Techcheck aktuell halten:** Ergänze in `references/techcheck.md` neue typische Fehler aus echten Reviews. Bei Versionssprüngen (Proxmox, Windows Server, BSI-Kompendium) die Hinweise prüfen.
+- **Nach Skriptänderungen:** `python3 tests/test_scripts.py` ausführen.
+- **Nach größeren Änderungen an `SKILL.md` oder den Referenzen:** die Szenarien aus `evals/evals.json` erneut laufen lassen und `tests/TESTBERICHT.md` fortschreiben.
+- **Änderungen festhalten:** in `CHANGELOG.md`.

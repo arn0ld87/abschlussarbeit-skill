@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Export einer Markdown-Arbeit nach DOCX, PDF oder HTML mit Pandoc.
+# Aufruf: export.sh <datei.md> <docx|pdf|html> [ausgabedatei]
+# Optionen per Umgebungsvariable:
+#   REFERENCE_DOCX=vorlage.docx   Word-Formatvorlage (Schule/Betrieb)
+#   FONT="TeX Gyre Heros"  FONTSIZE=11pt  MARGIN=2.5cm  LINESTRETCH=1.2   (PDF)
+#     LINESTRETCH 1.2 in LaTeX entspricht etwa Word „1,5-zeilig“; 1.5 wäre fast doppelt.
+#   DOCUMENTCLASS=scrartcl        (Standard; scrreprt erzwingt Seitenumbruch je Kapitel)
+#   MAXIMGHEIGHT=0.45             maximale Bildhöhe als Anteil der Satzspiegelhöhe (PDF)
+#   PDF_ENGINE=lualatex|xelatex   (Standard: lualatex)
+#   LOF=1 LOT=1                   Abbildungs-/Tabellenverzeichnis im PDF
+set -euo pipefail
+
+in="${1:?Eingabedatei fehlt}"
+fmt="${2:?Format fehlt (docx|pdf|html)}"
+out="${3:-${in%.*}.$fmt}"
+
+command -v pandoc >/dev/null || { echo "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)." >&2; exit 2; }
+
+common=(--from=markdown+pipe_tables+grid_tables+yaml_metadata_block+implicit_figures
+        --toc --toc-depth=3 --number-sections --metadata=lang:de-DE
+        --resource-path="$(dirname "$in")")
+
+if grep -q '^```mermaid' "$in"; then
+  if command -v mmdc >/dev/null && pandoc --list-filters >/dev/null 2>&1 && command -v mermaid-filter >/dev/null; then
+    common+=(--filter=mermaid-filter)
+  else
+    echo "Hinweis: Mermaid-Blöcke gefunden, aber mermaid-filter/mmdc fehlt – Diagramme bleiben als Code. Vorher als PNG rendern (z. B. mermaid.live) und als Bild einbinden." >&2
+  fi
+fi
+
+case "$fmt" in
+  docx)
+    args=("${common[@]}")
+    [[ -n "${REFERENCE_DOCX:-}" ]] && args+=(--reference-doc="$REFERENCE_DOCX")
+    pandoc "$in" "${args[@]}" -o "$out"
+    echo "DOCX erstellt: $out (Inhaltsverzeichnis in Word mit F9 aktualisieren)"
+    ;;
+  pdf)
+    engine="${PDF_ENGINE:-lualatex}"
+    command -v "$engine" >/dev/null || { echo "$engine nicht gefunden – TeX Live installieren oder PDF über DOCX erzeugen." >&2; exit 2; }
+    maxh="${MAXIMGHEIGHT:-0.45}"
+    [[ "$maxh" =~ ^(0?\.[0-9]+|1(\.0+)?)$ ]] || { echo "MAXIMGHEIGHT muss zwischen 0 und 1 liegen (z. B. 0.45)." >&2; exit 2; }
+    hdr="$(mktemp -t export-header.XXXXXX)"
+    trap 'rm -f "$hdr"' EXIT
+    # Pandoc-Vorlage begrenzt Bilder sonst nur auf die volle Seitenhöhe → „Float too large“.
+    # Pandoc ≥ 3 skaliert über \pandocbounded, Pandoc 2.x über \maxheight – beide überschreiben.
+    printf '%s\n' '\makeatletter' \
+      "\\def\\maxheight{\\ifdim\\Gin@nat@height>${maxh}\\textheight ${maxh}\\textheight\\else\\Gin@nat@height\\fi}" \
+      '\@ifundefined{pandocbounded}{}{%' \
+      '\renewcommand*\pandocbounded[1]{%' \
+      '  \sbox\pandoc@box{#1}%' \
+      "  \\Gscale@div\\@tempa{${maxh}\\textheight}{\\dimexpr\\ht\\pandoc@box+\\dp\\pandoc@box\\relax}%" \
+      '  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%' \
+      '  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi' \
+      '  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}\else\usebox{\pandoc@box}\fi}}' \
+      '\makeatother' > "$hdr"
+    args=("${common[@]}" --pdf-engine="$engine" --include-in-header="$hdr"
+          -V documentclass="${DOCUMENTCLASS:-scrartcl}" -V classoption=oneside
+          -V geometry:margin="${MARGIN:-2.5cm}" -V fontsize="${FONTSIZE:-11pt}"
+          -V linestretch="${LINESTRETCH:-1.2}" -V pagestyle=headings
+          -V colorlinks=true -V linkcolor=black -V toccolor=black -V urlcolor=blue)
+    # Libertinus Serif (TeX Live) enthält auch ≤, ≠, →; Latin Modern nicht
+    args+=(-V mainfont="${FONT:-Libertinus Serif}")
+    [[ -n "${LOF:-}" ]] && args+=(-V lof=true)
+    [[ -n "${LOT:-}" ]] && args+=(-V lot=true)
+    pandoc "$in" "${args[@]}" -o "$out"
+    echo "PDF erstellt: $out"
+    ;;
+  html)
+    pandoc "$in" "${common[@]}" --standalone --embed-resources \
+      --metadata=title-prefix:"" -o "$out" 2>/dev/null \
+    || pandoc "$in" "${common[@]}" --standalone -o "$out"
+    echo "HTML erstellt: $out"
+    ;;
+  *) echo "Unbekanntes Format: $fmt (docx|pdf|html)" >&2; exit 2 ;;
+esac
