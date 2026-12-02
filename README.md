@@ -16,7 +16,7 @@ mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
 
 **Nur für ein Projekt:** den Ordner nach `<projekt>/.claude/skills/abschlussarbeit` kopieren, die Commands nach `<projekt>/.claude/commands/`.
 
-**Claude.ai (Skills hochladen):** den Ordner zippen (`zip -r abschlussarbeit.zip abschlussarbeit -x '*/tests/runs/*'`) und unter Einstellungen → Skills hochladen. Die Skripte brauchen dort die Code-Ausführung; Slash-Commands gibt es auf Claude.ai nicht, die Modi werden per Text aufgerufen („/fisi-review …“ oder „prüf meine Doku“).
+**Claude.ai (Skills hochladen):** das Paket mit `scripts/dist.sh` bauen (schreibt `../abschlussarbeit-<Version>.zip` ohne Laufarchiv, Caches und Git-Daten) und unter Einstellungen → Skills hochladen. Die Skripte brauchen dort die Code-Ausführung; Slash-Commands gibt es auf Claude.ai nicht, die Modi werden per Text aufgerufen („/fisi-review …“ oder „prüf meine Doku“).
 
 **Voraussetzungen:**
 

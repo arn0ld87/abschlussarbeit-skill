@@ -1,22 +1,22 @@
 # AGENTS.md
 
-This file provides guidance to Codex (claude.ai/code) when working with code in this repository.
+Pflegeanleitung für Agenten, die an diesem Repository arbeiten. `CLAUDE.md` verweist nur hierher.
 
 ## Was das ist
 
-Quelle des Codex-Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Leipzig). `~/.Codex/skills/abschlussarbeit` ist ein Symlink auf dieses Verzeichnis: **Jede Änderung hier ist sofort live** in allen Sitzungen, die den Skill laden. Sprache aller Inhalte: Deutsch.
+Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Leipzig). `~/.claude/skills/abschlussarbeit` ist ein Symlink auf dieses Verzeichnis: **Jede Änderung hier ist sofort live** in allen Sitzungen, die den Skill laden. Sprache aller Inhalte: Deutsch.
 
 ## Befehle
 
 ```bash
-python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest, 30 Tests)
+python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest)
 python3 tests/test_scripts.py CheckDoc.test_formmaengel # einzelner Test (Klasse.Methode)
 python3 scripts/check_antrag.py <antrag> [--max-stunden N] [--strict] [--json]
 python3 scripts/check_doc.py <doku> [--max-pages N] [--strict] [--json]
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa examples/beispiel1-nwa.csv
 scripts/export.sh <datei.md> docx|pdf|html              # braucht pandoc; PDF über PDF_ENGINE=lualatex|xelatex
-zip -r abschlussarbeit.zip abschlussarbeit -x '*/tests/runs/*'   # Upload-Paket für Claude.ai (aus dem Elternordner)
+scripts/dist.sh                                         # Upload-Paket ../abschlussarbeit.zip (ohne Laufarchiv, Caches, Git)
 ```
 
 Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML), `pdftotext` aus poppler (PDF mit Textebene).
@@ -38,5 +38,6 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 
 ## Nicht Teil des Skills
 
-- `bfwtest/` ist ein laufender Probelauf des Nutzers (IHK-Projekt „Monitoring BFW-Labor“) mit eigener `HANDOFF.md` und `projektakte.md`. Er ist Arbeitsmaterial, kein Skill-Inhalt; beim Zippen ausschließen (`-x '*/bfwtest/*'`). `sw159_chk.raw` und `skill.zip` sind ebenfalls Altlasten bzw. Build-Artefakte.
-- In `bfwtest/` gilt: Jedes fertige Dokument wird anschließend von Codex geprüft (Agent `codex:codex-rescue`, nur lesend).
+- Der Skill-Ordner enthält keine Projekte. Probeläufe und Arbeitsmaterial des Nutzers liegen daneben, zum Beispiel `../Projekt/bfwtest/` (IHK-Projekt „Monitoring BFW-Labor“ mit eigener `HANDOFF.md` und `projektakte.md`).
+- Das Paket entsteht nur über `scripts/dist.sh`, nie über ein von Hand getipptes `zip`.
+- Arbeitsbranch statt `main`: `~/.claude/skills/abschlussarbeit` zeigt auf dieses Verzeichnis, der ausgecheckte Stand ist also sofort in allen Sitzungen wirksam.
