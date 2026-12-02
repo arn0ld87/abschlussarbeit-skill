@@ -74,8 +74,8 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 
 Regeln für die Skripte:
 - Nur aufrufen, wenn eine Datei vorliegt. Bei Antrag `check_antrag.py`, bei allen anderen Texten `check_doc.py`, bei Nutzwert-/Kostenrechnungen zusätzlich `wirtschaftlichkeit.py` (die beiden Prüfskripte rechnen keine gewichteten Summen).
-- **DOCX/ODT/PDF** konvertieren die Skripte selbst (Pandoc, pdftotext). Der extrahierte Text kann Tabellen, Spalten, Layout und Seitenzahlen verlieren – die Warnung in der Ausgabe an den Nutzer weitergeben und Summen am Original gegenprüfen. PDFs ohne Textebene (Scans) werden abgelehnt.
-- **Exit-Code 2 heißt: nichts geprüft** (Datei fehlt, Format nicht lesbar, Konverter fehlt). Das nie überspringen, sondern melden und den Weg zeigen (anderes Format, Konverter installieren).
+- **DOCX/ODT/PDF** konvertieren die Skripte selbst (Pandoc, pdftotext). Der extrahierte Text kann Tabellen, Spalten, Layout und Seitenzahlen verlieren – die Warnung in der Ausgabe an den Nutzer weitergeben und Summen am Original gegenprüfen. Bei PDF sind Summenvergleiche von `check_antrag.py` deshalb nur Hinweise (Stufe E); für die Rechenprüfung die Markdown- oder DOCX-Quelle verlangen. PDFs ohne Textebene (Scans) werden abgelehnt.
+- **Exit-Code 2 heißt: nichts geprüft** (Datei fehlt, Format nicht lesbar, Konverter fehlt, bei PDF/DOCX keine Gesamtzeile im extrahierten Text; bei `wirtschaftlichkeit.py`: Eingabe nicht lesbar, nichts berechnet). Das nie überspringen, sondern melden und den Weg zeigen (anderes Format, Konverter installieren).
 - **Exit-Code 0 heißt nicht „bestanden“.** Beide Prüfskripte sind Heuristiken; die Wertung steht im Bericht. Exit 1 bei `check_antrag.py` bedeutet Rechen- oder Rahmenbefund (mit `--strict` auch Inhalts-/Präsentations-/Textbefund), bei `check_doc.py` nur mit `--strict` offene Platzhalter oder Geheimnisse.
 
 ## Abschnitte gezielt überarbeiten

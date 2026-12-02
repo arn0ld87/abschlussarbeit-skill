@@ -330,5 +330,156 @@ class Wirtschaftlichkeit(unittest.TestCase):
         self.assertIn("3.710,00 €", wirt("kosten", "--posten", "P:40h*15", "M:4h*55", "HW:2890"))
 
 
+def antrag_text(text, *extra):
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "a.md"
+        f.write_text(text, encoding="utf-8")
+        return antrag(f, *extra)
+
+
+def wirt_roh(*args):
+    return subprocess.run([sys.executable, str(ROOT / "scripts/wirtschaftlichkeit.py"), *args],
+                          capture_output=True, text=True)
+
+
+class AuditBefunde(unittest.TestCase):
+    """Regressionen aus SKILL-AUDIT.md (02.12.2026), Maßnahmen P0-1 bis P0-6 und P1-6."""
+
+    # --- check_antrag.py: keine Fehlalarme an eigenen Vorlagen (P0-5) --------------------
+    def test_vorlage_antrag_ohne_fehlalarm(self):
+        _, r = antrag(ROOT / "templates" / "ihk-projektantrag.md")
+        kats = [f["kategorie"] for f in r["befunde"]]
+        self.assertNotIn("praesentation", kats, befund_text(r))
+        self.assertNotIn("leeres_feld", kats, befund_text(r))
+        self.assertNotIn("Zweifel", befund_text(r))
+
+    def test_verneinte_praesentationsmittel(self):
+        kopf = "# Antrag\n\n## Zeitplan\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n\n## Präsentationsmittel\n"
+        _, r = antrag_text(kopf + "Laptop, Beamer. Kein Smartphone, kein WLAN.\n")
+        self.assertNotIn("praesentation", [f["kategorie"] for f in r["befunde"]], befund_text(r))
+        _, r = antrag_text(kopf + "Laptop, Smartphone und WLAN.\n")
+        self.assertEqual([f["kategorie"] for f in r["befunde"]].count("praesentation"), 2, befund_text(r))
+
+    def test_verschachtelte_zeitplantabelle(self):
+        tab = ("# Antrag\n\n| Phase | Tätigkeit | Stunden |\n|---|---|---|\n| **Analyse** | | **8** |\n"
+               "| | Ist-Aufnahme | 5 |\n| | Anforderungen | 3 |\n| **Umsetzung** | | **20** |\n"
+               "| | Installation | 20 |\n| **Summe** | | **28** |\n")
+        _, r = antrag_text(tab)
+        self.assertEqual(r["gesamt_stunden"], 28)
+        self.assertFalse([f for f in r["befunde"] if f["kategorie"] == "rechnen"], befund_text(r))
+        _, r = antrag_text(tab.replace("| Anforderungen | 3 |", "| Anforderungen | 2 |"))
+        self.assertTrue(any("Analyse" in f["befund"] and f["kategorie"] == "rechnen" for f in r["befunde"]),
+                        "Zwischensumme 8 h gegen Unterzeilen 7 h muss auffallen")
+
+    def test_intern_extern_wortgrenze(self):
+        _, r = antrag_text("# Antrag\n\nDie Internetanbindung wird erneuert.\n\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n")
+        self.assertFalse(r["abdeckung"]["intern_extern"])
+        _, r = antrag_text("# Antrag\n\nEs handelt sich um ein internes Projekt.\n\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n")
+        self.assertTrue(r["abdeckung"]["intern_extern"])
+
+    # --- check_antrag.py: keine stillen Falschwerte bei extrahiertem Text (P0-4) ---------
+    def test_extrahierter_text_ohne_gesamtzeile_ist_nicht_belastbar(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_antrag
+        pdftext = ("Phase        Tätigkeiten                                   Stunden\n"
+                   "Analyse      Abnahmekriterien mit dem Auftraggeber (1 h), Messung der\n"
+                   "             Ausgangswerte einrichten und auswerten (2 h)        6\n"
+                   "Umsetzung    Installation                                       34\n"
+                   "Summe                                                           40\n")
+        r = check_antrag.analyse(pdftext, 40.0)
+        self.assertFalse(check_antrag.rechnung_belastbar(r, converted=True))
+        self.assertTrue(check_antrag.rechnung_belastbar(r, converted=False))
+        gut = check_antrag.analyse(GOOD, 40.0)
+        self.assertTrue(check_antrag.rechnung_belastbar(gut, converted=True))
+
+    def test_pdf_rechenbefunde_sind_nur_hinweise(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_antrag
+        pdftext = ("Analyse – 10 Stunden\n- Ist-Aufnahme (4 h)\nUmsetzung – 20 Stunden\n"
+                   "Puffer                Reserve für Fehler (2 h)\nGesamt: 20 Stunden\n")
+        roh = check_antrag.analyse(pdftext, 40.0)["befunde"]
+        self.assertEqual(check_antrag.exit_code(roh, False)[0], 1)
+        ab = check_antrag.pdf_abwerten(roh)
+        self.assertEqual(check_antrag.exit_code(ab, False)[0], 0)
+        self.assertTrue(all(f["stufe"] == "E" and "am Original prüfen" in f["befund"]
+                            for f in ab if f["kategorie"] == "rechnen"))
+        zuviel = check_antrag.pdf_abwerten(check_antrag.analyse("Gesamt: 48 Stunden\n", 40.0)["befunde"])
+        self.assertEqual(check_antrag.exit_code(zuviel, False)[0], 1, "Rahmenüberschreitung bleibt P-A")
+
+    # --- wirtschaftlichkeit.py (P0-6) ----------------------------------------------------
+    def test_kosten_tausenderpunkt(self):
+        self.assertIn("1.890,00 €", wirt("kosten", "--posten", "HW:1.890"))
+        self.assertIn("1.890,50 €", wirt("kosten", "--posten", "HW:1.890,50"))
+
+    def test_nwa_prozentzeichen(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_text("Kriterium;Gewicht;A;B\nRTO;60%;8;5\nKosten;40 %;4;9\n", encoding="utf-8")
+            self.assertIn("**6.40**", wirt("nwa", str(f)))
+
+    def test_nwa_fehler_enden_mit_exit2(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_text("Kriterium;Gewicht;A;B\nRTO;60;8;5\nKosten;40;4\n", encoding="utf-8")
+            for args in (["nwa", str(f)], ["nwa", str(Path(d) / "fehlt.csv")], ["kosten", "--posten", "HW:abc"]):
+                p = wirt_roh(*args)
+                self.assertEqual(p.returncode, 2, args)
+                self.assertNotIn("Traceback", p.stderr, args)
+                self.assertIn("nichts berechnet", p.stderr, args)
+
+    def test_nwa_skala(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_text("Kriterium;Gewicht;A;B\nRTO;60;80;5\nKosten;40;4;9\n", encoding="utf-8")
+            self.assertIn("außerhalb der Skala", wirt("nwa", str(f)))
+            self.assertNotIn("außerhalb der Skala", wirt("nwa", str(f), "--skala", "1-100"))
+
+    # --- check_doc.py (P1-6) -------------------------------------------------------------
+    def test_geheimnis_trotz_spitzer_klammer(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.md"
+            f.write_text("# 1 Test\n\nDas Kennwort: Sommer2026! steht im <Tresor>.\n\n"
+                         "Passwort: <im Passwortmanager>\n\nToken: `[[OFFEN: Ablageort]]`\n", encoding="utf-8")
+            _, r = doc(f)
+            self.assertEqual([s["line"] for s in r["secrets"]], [3], r["secrets"])
+
+    def test_vorlage_doku_ohne_gliederungsbefund(self):
+        _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
+        self.assertEqual(r["heading_issues"], [])
+
+    def test_min_pages(self):
+        _, r = doc(FIX / "gute-doku-formmaengel.md", "--min-pages", "15")
+        self.assertIn("length_warning", r)
+        self.assertIn("unter", r["length_warning"])
+
+    # --- export.sh (P0-1, P0-2, P2-6) ----------------------------------------------------
+    def test_export_ohne_toten_mermaid_zweig(self):
+        self.assertNotIn("--list-filters", (ROOT / "scripts" / "export.sh").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_export_nummeriert_nicht_doppelt(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "doku.md"
+            shutil.copy(ROOT / "templates" / "ihk-projektdokumentation.md", src)
+            subprocess.run(["bash", str(ROOT / "scripts/export.sh"), str(src), "html"], check=True, capture_output=True)
+            html = (Path(d) / "doku.html").read_text(encoding="utf-8")
+            self.assertNotIn("header-section-number", html)
+            self.assertIn("1 Einleitung", html)
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_export_ueberschreibt_nicht(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, out = Path(d) / "x.md", Path(d) / "x.html"
+            src.write_text("# 1 Titel\n\nText.\n", encoding="utf-8")
+            out.write_text("ALT", encoding="utf-8")
+            p = subprocess.run(["bash", str(ROOT / "scripts/export.sh"), str(src), "html"], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2)
+            self.assertEqual(out.read_text(encoding="utf-8"), "ALT")
+            import os
+            subprocess.run(["bash", str(ROOT / "scripts/export.sh"), str(src), "html"], check=True,
+                           capture_output=True, env={**os.environ, "FORCE": "1"})
+            self.assertNotEqual(out.read_text(encoding="utf-8"), "ALT")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

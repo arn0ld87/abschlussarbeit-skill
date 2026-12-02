@@ -9,23 +9,33 @@
 #   MAXIMGHEIGHT=0.45             maximale Bildhöhe als Anteil der Satzspiegelhöhe (PDF)
 #   PDF_ENGINE=lualatex|xelatex   (Standard: lualatex)
 #   LOF=1 LOT=1                   Abbildungs-/Tabellenverzeichnis im PDF
+#   NUMBER_SECTIONS=1             Pandoc nummeriert die Überschriften (nur wenn das Markdown
+#                                 selbst keine Nummern trägt; die Vorlagen tragen sie)
+#   TEXBIN=/pfad/zu/texlive/bin   Verzeichnis mit lualatex/xelatex, falls nicht im PATH
+#   FORCE=1                       vorhandene Ausgabedatei ersetzen
 set -euo pipefail
 
 in="${1:?Eingabedatei fehlt}"
 fmt="${2:?Format fehlt (docx|pdf|html)}"
 out="${3:-${in%.*}.$fmt}"
 
+[[ -f "$in" ]] || { echo "Eingabedatei nicht gefunden: $in" >&2; exit 2; }
+[[ -e "$out" && -z "${FORCE:-}" ]] && { echo "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen." >&2; exit 2; }
+[[ -n "${TEXBIN:-}" ]] && PATH="$TEXBIN:$PATH"
 command -v pandoc >/dev/null || { echo "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)." >&2; exit 2; }
 
 common=(--from=markdown+pipe_tables+grid_tables+yaml_metadata_block+implicit_figures
-        --toc --toc-depth=3 --number-sections --metadata=lang:de-DE
+        --toc --toc-depth=3 --metadata=lang:de-DE
         --resource-path="$(dirname "$in")")
+# Die Vorlagen und check_doc.py arbeiten mit Nummern im Markdown („# 1 Einleitung“).
+# Pandoc nummeriert deshalb nur auf ausdrücklichen Wunsch, sonst stünde „1 1 Einleitung“ im Ergebnis.
+[[ -n "${NUMBER_SECTIONS:-}" ]] && common+=(--number-sections)
 
 if grep -q '^```mermaid' "$in"; then
-  if command -v mmdc >/dev/null && pandoc --list-filters >/dev/null 2>&1 && command -v mermaid-filter >/dev/null; then
+  if command -v mermaid-filter >/dev/null; then
     common+=(--filter=mermaid-filter)
   else
-    echo "Hinweis: Mermaid-Blöcke gefunden, aber mermaid-filter/mmdc fehlt – Diagramme bleiben als Code. Vorher als PNG rendern (z. B. mermaid.live) und als Bild einbinden." >&2
+    echo "Hinweis: Mermaid-Blöcke gefunden, aber mermaid-filter fehlt (npm install -g mermaid-filter) – Diagramme bleiben als Code. Alternativ vorher als Bild rendern und einbinden." >&2
   fi
 fi
 
@@ -38,7 +48,7 @@ case "$fmt" in
     ;;
   pdf)
     engine="${PDF_ENGINE:-lualatex}"
-    command -v "$engine" >/dev/null || { echo "$engine nicht gefunden – TeX Live installieren oder PDF über DOCX erzeugen." >&2; exit 2; }
+    command -v "$engine" >/dev/null || { echo "$engine nicht gefunden – TeX Live installieren, TEXBIN=/pfad/zum/bin setzen oder PDF über DOCX erzeugen." >&2; exit 2; }
     maxh="${MAXIMGHEIGHT:-0.45}"
     [[ "$maxh" =~ ^(0?\.[0-9]+|1(\.0+)?)$ ]] || { echo "MAXIMGHEIGHT muss zwischen 0 und 1 liegen (z. B. 0.45)." >&2; exit 2; }
     hdr="$(mktemp -t export-header.XXXXXX)"

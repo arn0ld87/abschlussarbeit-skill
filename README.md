@@ -26,7 +26,7 @@ mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
 | DOCX/ODT als Prüfeingabe | Pandoc |
 | PDF als Prüfeingabe (nur mit Textebene) | `pdftotext` aus poppler (`brew install poppler`) |
 | DOCX- und HTML-Export | Pandoc |
-| PDF-Export | zusätzlich TeX Live mit LuaLaTeX und der Schrift Libertinus |
+| PDF-Export | zusätzlich TeX Live mit LuaLaTeX und der Schrift Libertinus; liegt TeX nicht im `PATH`: `TEXBIN=/pfad/zum/bin` |
 | Gerenderte Diagramme (optional) | mermaid-cli |
 
 ## Nutzung
@@ -59,7 +59,7 @@ Die Skripte lassen sich auch direkt aufrufen:
 
 ```bash
 python3 scripts/check_antrag.py antrag.md          # Stundensummen, Rahmen, Puffer, Themenabdeckung (auch .docx/.pdf)
-python3 scripts/check_doc.py doku.md --max-pages 25
+python3 scripts/check_doc.py doku.md --min-pages 15 --max-pages 25
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa nwa.csv
 scripts/export.sh doku.md pdf
@@ -67,13 +67,13 @@ scripts/export.sh doku.md pdf
 
 ## Prüfskripte: Formate und Exit-Codes
 
-`check_antrag.py` und `check_doc.py` lesen `.md`/`.txt` direkt, `.docx`/`.odt`/`.rtf`/`.html` über Pandoc und `.pdf` über `pdftotext` (nur mit Textebene; Scans werden abgelehnt). Bei konvertierten Formaten warnt die Ausgabe: Tabellen, Spalten, Layout und Seitenzahlen können verloren gehen; Summenbefunde am Original gegenprüfen. Stundenangaben in PDFs brauchen eine Einheit (h, Std., Stunden).
+`check_antrag.py` und `check_doc.py` lesen `.md`/`.txt` direkt, `.docx`/`.odt`/`.rtf`/`.html` über Pandoc und `.pdf` über `pdftotext` (nur mit Textebene; Scans werden abgelehnt). Bei konvertierten Formaten warnt die Ausgabe: Tabellen, Spalten, Layout und Seitenzahlen können verloren gehen; Summenbefunde am Original gegenprüfen. Stundenangaben in PDFs brauchen eine Einheit (h, Std., Stunden). Bei PDF-Eingabe meldet `check_antrag.py` Summenvergleiche nur als Hinweis (Stufe E) und prüft verbindlich allein Gesamtzeile und Rahmen; die Rechenprüfung gehört an die Markdown- oder DOCX-Quelle. `wirtschaftlichkeit.py` endet bei nicht lesbarer Eingabe mit Exit 2 und rechnet dann nichts.
 
 | Exit | `check_antrag.py` | `check_doc.py` |
 |---|---|---|
 | 0 | kein Rechen-/Rahmenbefund (P-A/P-H). **Nicht** „Antrag bestanden“ | Lauf erfolgreich. **Nicht** „abgabefertig“ |
 | 1 | Rechen- oder Rahmenbefund (Summenfehler, Rahmen überschritten, keine Stunden erkannt); mit `--strict` auch jeder Befund der Stufen P-A, P-H, V (Inhalt, Präsentationsmittel, Textfehler). Stufe E nie | nur mit `--strict`: offene Platzhalter oder mögliche Geheimnisse |
-| 2 | Eingabe-/Umgebungsfehler: nichts geprüft | wie links |
+| 2 | Eingabe-/Umgebungsfehler: nichts geprüft. Auch: PDF/DOCX ohne erkennbare Gesamtzeile | wie links |
 
 Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. Profil von `check_antrag.py`: FISI, IHK zu Leipzig, Rahmen 40 h; für andere Berufe/Kammern `--max-stunden` setzen. Weniger als der Rahmen ist kein Fehler.
 

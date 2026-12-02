@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 – 2026-12-02
+Anlass: Audit vom 02.12.2026 (`../SKILL-AUDIT.md`), Wellen 0 und 1 des Umsetzungsplans. Nur Skripte und Paketbau; Regeltexte unverändert.
+- `export.sh`: keine doppelten Kapitelnummern mehr („1 1 Einleitung“) – Pandoc nummeriert nur noch mit `NUMBER_SECTIONS=1`. Mermaid-Zweig repariert (die Bedingung rief die nicht vorhandene Option `pandoc --list-filters` auf und war immer falsch). Vorhandene Ausgabedatei wird nicht mehr überschrieben (Exit 2, `FORCE=1` ersetzt). Neu: `TEXBIN`.
+- `check_antrag.py`: keine Fehlalarme mehr an der eigenen Vorlage (verneinte Präsentationsmittel wie „kein Smartphone, kein WLAN“; Pfeil und Fragezeichen sind keine Zweifel; ein Kapitel mit Unterkapiteln ist nicht leer). Präsentationsmittel werden nur im gleichnamigen Abschnitt gesucht. Zeitplantabellen mit Phasenzeile und Unterzeilen werden nicht mehr doppelt gezählt; weicht die Zwischensumme ab, gibt es einen eigenen Befund. „intern/extern“ trifft nicht mehr auf „Internet“.
+- `check_antrag.py` bei PDF/DOCX: ohne erkennbare Gesamtzeile Exit 2 statt einer Zufallssumme (vorher 15 h statt 40 h, „keine Befunde“). Bei PDF sind Summenvergleiche Hinweise der Stufe E; Gesamtzeile und Rahmen werden weiter verbindlich geprüft.
+- `wirtschaftlichkeit.py`: `1.890` ist 1.890 € (vorher 1,89 €); Gewichte mit Prozentzeichen; fehlende Zelle, fehlende Datei und unlesbare Zahl enden mit Meldung und Exit 2 statt Traceback; `nwa --skala` mit Warnung bei Punkten außerhalb der Skala.
+- `check_doc.py`: Geheimnisprüfung bewertet den Wert statt der Zeile (ein `<` in der Zeile verdeckte vorher ein Kennwort); `--min-pages`; „Hilfsmittel“, „Kundendokumentation“, „Administratordokumentation“ gelten als zulässig unnummeriert.
+- Neu: `scripts/dist.sh` baut das Upload-Paket ohne Laufarchiv, Caches und Git-Daten. `AGENTS.md` ist die einzige Pflegeanleitung, `CLAUDE.md` verweist darauf. Probelauf `bfwtest/` und Altlasten liegen nicht mehr im Skill-Ordner.
+- Tests: 46 statt 30 (Klasse `AuditBefunde`), jeder vor der Korrektur rot.
+
 ## 1.2.0 – 2026-11-12
 - Prüfskripte: gemeinsamer Lader `scripts/_textload.py`; `check_antrag.py` und `check_doc.py` lesen jetzt `.md`, `.txt`, `.docx`, `.odt`, `.rtf`, `.html` und `.pdf` (mit Textebene). Klare Fehler mit Exit 2 (Datei fehlt, kein UTF-8, Format nicht unterstützt, Konverter fehlt, PDF ohne Textebene, beschädigte Datei), Konvertierungswarnung bei DOCX/PDF.
 - Exit-Code-Vertrag dokumentiert und je Befundkategorie getestet (rechnen, rahmen, inhalt, praesentation, text, leeres_feld, Stufe E). Exit 0 heißt nie „bestanden“; `check_antrag.py --strict`; Befunde tragen `kategorie`; JSON enthält `exit_code`, `profil`, `quelle`.

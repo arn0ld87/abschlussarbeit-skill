@@ -24,11 +24,13 @@ EXIT-CODE-VERTRAG (die Stichwortprüfung ist eine Heuristik):
      oder "genehmigungsfähig": Inhalts-, Präsentations- und Textbefunde stehen trotzdem im
      Bericht und ändern den Exit-Code nur mit --strict.
   1  Mindestens ein Rechen- oder Rahmenbefund der Stufe P-A/P-H (Summenfehler, Rahmen
-     überschritten, keine Stunden erkannt). Mit --strict zusätzlich bei jedem Befund der
+     überschritten, keine Stunden erkannt). Bei PDF-Eingabe sind Summenvergleiche nur
+     Hinweise der Stufe E (Tabellen kommen als Fließtext an); die Rahmenprüfung gilt. Mit --strict zusätzlich bei jedem Befund der
      Stufen P-A, P-H oder V (Inhalt, Präsentationsmittel, Textfehler, Pflichtangaben).
      Befunde der Stufe E lösen nie Exit 1 aus.
   2  Eingabe- oder Umgebungsfehler: Datei fehlt, nicht lesbar, nicht unterstützt, Konverter
-     fehlt, PDF ohne Textebene. Es wurde nichts geprüft.
+     fehlt, PDF ohne Textebene, oder im extrahierten Text (PDF/DOCX) keine Gesamtzeile
+     erkennbar. Es wurde nichts geprüft.
 
 Aufruf:
   python3 check_antrag.py antrag.md [--max-stunden 40] [--strict] [--json]
@@ -51,7 +53,11 @@ TOTAL_RE = re.compile(r"^\W*(gesamt|summe|zeitplanung\s*:)", re.IGNORECASE)
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]*)\]\]")
 DOUBLE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{3,})\s+\1\b", re.IGNORECASE)
-DOUBT_RE = re.compile(r"ich weiß nicht|weiß ich nicht|unsicher,? ob|\bODER\b|→|\?\s*$", re.MULTILINE)
+# Pfeile („Ausgangswert → Zielwert“) und Fragezeichen sind keine Zweifel und stehen auch in der Vorlage.
+DOUBT_RE = re.compile(r"ich weiß nicht|weiß ich nicht|unsicher,? ob|\bODER\b")
+NEG_RE = re.compile(r"\b(kein(e[nmrs]?)?|ohne|nicht)\b", re.IGNORECASE)
+MOBIL_RE = re.compile(r"smartphone|handy|tablet|ipad|iphone", re.IGNORECASE)
+NETZ_RE = re.compile(r"\b(wlan|wifi|internet(?!zugang)|online|cloud)", re.IGNORECASE)
 
 # Befundkategorien (Feld "kategorie") und ihr Verhalten beim Exit-Code
 KAT_CALC = {"rechnen", "rahmen"}  # Exit 1 bei P-A/P-H
@@ -65,7 +71,7 @@ TOPICS = [
     ("wirtschaftlichkeit", "Wirtschaftlichkeitsbetrachtung", r"wirtschaftlich|amortisation|kosten-nutzen|kostenvergleich", "P-H"),
     ("testdoku", "Testdokumentation / Testprotokoll", r"testprotokoll|testdokumentation|testfälle|testplan", "P-H"),
     ("kundendoku", "Admin-/Benutzer-/Kundendokumentation", r"runbook|anwenderanleitung|benutzerdokumentation|administratordokumentation|admindoku|betriebshandbuch|kundendokumentation|endbenutzer", "P-H"),
-    ("intern_extern", "Intern/extern bzw. Auftraggeber", r"intern|extern|auftraggeber|kunde", "P-H"),
+    ("intern_extern", "Intern/extern bzw. Auftraggeber", r"\bintern(e[rsnm]?)?\b|\bextern(e[rsnm]?)?\b|auftraggeber|\bkunde", "P-H"),
     ("mengengeruest", "Mengengerüst (Zahl der Nutzer/Geräte/Server …)",
      r"\b\d+\s*(nutzer|benutzer|clients?|server|vms?|standorte?|mitarbeiter|geräte|endpunkte|knoten|arbeitsplätze|accounts?)", "P-H"),
     ("praesentationsmittel", "Präsentationsmittel angegeben", r"präsentationsmittel", "V"),
@@ -128,14 +134,35 @@ def parse_hours(lines: list[str]) -> dict:
 
 
 def empty_sections(lines: list[str]) -> list[tuple[int, str]]:
-    """Überschriften, auf die direkt die nächste Überschrift oder das Dateiende folgt."""
-    heads = [i for i, l in enumerate(lines) if re.match(r"^#{1,4}\s+\S", l)]
+    """Überschriften ohne Inhalt bis zur nächsten Überschrift gleicher oder höherer Ebene.
+
+    Ein Kapitel, das nur aus Unterkapiteln besteht, ist nicht leer.
+    """
+    heads = [(i, len(m.group(1))) for i, l in enumerate(lines) if (m := re.match(r"^(#{1,4})\s+\S", l))]
     out = []
-    for n, i in enumerate(heads):
-        end = heads[n + 1] if n + 1 < len(heads) else len(lines)
+    for n, (i, lvl) in enumerate(heads):
+        end = next((j for j, l2 in heads[n + 1:] if l2 <= lvl), len(lines))
         if not any(l.strip() for l in lines[i + 1:end]):
             out.append((i + 1, lines[i].lstrip("# ").strip()))
     return out
+
+
+def praesentation_abschnitt(text: str) -> str:
+    """Text des Felds „Präsentationsmittel“ bis zur nächsten Überschrift (sonst bis zum Ende)."""
+    m = re.search(r"^#{1,6}[^\n]*präsentationsmittel[^\n]*\n(.*?)(?=^#{1,6}\s|\Z)", text, re.I | re.S | re.M)
+    if m:
+        return m.group(1)
+    m = re.search(r"präsentationsmittel(.*)", text, re.I | re.S)
+    return m.group(1) if m else ""
+
+
+def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
+    """True, wenn das Muster in einem Teilsatz ohne vorangehende Verneinung steht."""
+    for teil in re.split(r"[.;,\n]", abschnitt):
+        m = muster.search(teil)
+        if m and not NEG_RE.search(teil[:m.start()]):
+            return True
+    return False
 
 
 def parse_tables(lines: list[str]) -> list[dict]:
@@ -152,20 +179,33 @@ def parse_tables(lines: list[str]) -> list[dict]:
                 rows.append((j + 1, [c.strip() for c in lines[j].strip().strip("|").split("|")]))
                 j += 1
             if col is not None:
-                body, total = [], None
+                # Gruppen bilden: Zeile mit Beschriftung in Spalte 1, darunter Unterzeilen ohne Beschriftung.
+                # Hat eine Phase Unterzeilen, ist ihre eigene Zahl eine Zwischensumme und zählt nicht doppelt.
+                groups, total = [], None
                 for no, cells in rows:
                     if col >= len(cells):
                         continue
+                    label = re.sub(r"[*_]", "", cells[0]).strip()
                     num = re.search(r"(\d+(?:[.,]\d+)?)", cells[col].replace("*", ""))
-                    if not num:
-                        continue
-                    label = re.sub(r"[*_]", "", cells[0])
+                    hours = to_float(num.group(1)) if num else None
                     if re.match(r"^(summe|gesamt)", label, re.I):
-                        total = {"line": no, "hours": to_float(num.group(1))}
-                    else:
-                        body.append(to_float(num.group(1)))
+                        if hours is not None:
+                            total = {"line": no, "hours": hours}
+                    elif label or not groups:
+                        groups.append({"line": no, "label": label, "hours": hours, "children": []})
+                    elif hours is not None:
+                        groups[-1]["children"].append(hours)
+                body, subtotals = [], []
+                for g in groups:
+                    if g["children"]:
+                        s = sum(g["children"])
+                        body.append(s)
+                        if g["hours"] is not None and abs(g["hours"] - s) > 1e-9:
+                            subtotals.append({"line": g["line"], "label": g["label"], "hours": g["hours"], "sum": s})
+                    elif g["hours"] is not None:
+                        body.append(g["hours"])
                 if body:
-                    out.append({"start": i + 1, "sum": sum(body), "total": total})
+                    out.append({"start": i + 1, "sum": sum(body), "total": total, "subtotals": subtotals})
             i = j
         else:
             i += 1
@@ -209,6 +249,9 @@ def analyse(text: str, max_h: float) -> dict:
     # Tabellen
     tables = parse_tables(lines)
     for t in tables:
+        for st in t["subtotals"]:
+            add("P-H", "rechnen", f"Zeile {st['line']}",
+                f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die Unterzeilen ergeben {fmt(st['sum'])} h.")
         if t["total"] and abs(t["total"]["hours"] - t["sum"]) > 1e-9:
             add("P-H", "rechnen", f"Zeile {t['total']['line']}",
                 f"Tabelle: Summenzeile {fmt(t['total']['hours'])} h, Zeilen ergeben {fmt(t['sum'])} h.")
@@ -244,11 +287,10 @@ def analyse(text: str, max_h: float) -> dict:
             add(stufe, "inhalt", "Inhalt", f"Kein Hinweis gefunden: {label}.")
 
     # Präsentationsmittel
-    pm = re.search(r"präsentationsmittel(.*)", text, re.I | re.S)
-    pm_text = pm.group(1).lower() if pm else ""
-    if re.search(r"smartphone|handy|tablet|ipad|iphone", pm_text):
+    pm_text = praesentation_abschnitt(text)
+    if unverneint(pm_text, MOBIL_RE):
         add("P-H", "praesentation", "Präsentationsmittel", "Mobile Geräte außer dem Laptop sind in der Prüfung zu deaktivieren.")
-    if re.search(r"(?<!kein )(?<!keinen )(?<!ohne )\b(wlan|wifi|internet(?!zugang)|online|cloud)", pm_text):
+    if unverneint(pm_text, NETZ_RE):
         add("P-H", "praesentation", "Präsentationsmittel", "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")
 
     # Text-Hygiene
@@ -267,11 +309,47 @@ def analyse(text: str, max_h: float) -> dict:
                     "teilaufgaben_summe": sum(c["hours"] for c in p["children"]) if p["children"] else None}
                    for p in phases],
         "gesamtzeilen": [{"zeile": t["line"], "stunden": t["hours"]} for t in totals],
+        "tabellen_gesamt": [t["total"]["hours"] for t in tables if t["total"]],
         "doku_stunden": doc_h or None,
         "abdeckung": coverage,
         "platzhalter": ph,
         "befunde": findings,
     }
+
+
+def rechnung_belastbar(r: dict, converted: bool) -> bool:
+    """False, wenn die Stundensumme nur aus Bruchstücken eines extrahierten Textes stammt.
+
+    Aus PDFs kommen Tabellen als Fließtext an. Ohne erkannte Gesamt- oder Summenzeile wäre der
+    gemeldete Gesamtaufwand eine Zufallssumme einzelner Zeilen (z. B. 15 h statt 40 h) – dann
+    lieber nichts behaupten als falsch entwarnen.
+    """
+    return not converted or bool(r["gesamtzeilen"]) or bool(r["tabellen_gesamt"])
+
+
+PDF_HINWEIS = " Aus PDF-Text abgeleitet (Tabellen kommen als Fließtext an): am Original prüfen."
+
+
+def pdf_abwerten(befunde: list[dict]) -> list[dict]:
+    """Rechenbefunde aus PDF-Text sind Hinweise, keine Feststellungen.
+
+    pdftotext liefert Tabellenzeilen als Bruchstücke; Phasen- und Teilsummen daraus können
+    doppelt zählen (z. B. 78 h statt 40 h). Die Gesamtzeile und die Rahmenprüfung bleiben
+    gültig, Summenvergleiche werden auf Stufe E gesetzt und lösen keinen Exit 1 aus.
+    """
+    out = []
+    for f in befunde:
+        if f["kategorie"] == "rechnen":
+            if f["befund"].startswith("Puffer steht im Plan"):
+                continue
+            f = {**f, "stufe": "E", "befund": f["befund"] + PDF_HINWEIS}
+        out.append(f)
+    return out
+
+
+NICHT_BELASTBAR = ("Im extrahierten Text wurde keine Gesamt- oder Summenzeile mit Stunden erkannt; "
+                   "eine Stundensumme wäre nicht belastbar. Quelldatei (Markdown oder DOCX) prüfen "
+                   "oder die Gesamtzeile mit Einheit schreiben („Gesamt: 40 Stunden“).")
 
 
 def exit_code(befunde: list[dict], strict: bool) -> tuple[int, str]:
@@ -303,6 +381,16 @@ def main() -> int:
             print(f"Fehler: {msg}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
         return 2
     r = analyse(loaded.text, args.max_stunden)
+    if not rechnung_belastbar(r, loaded.converted):
+        if args.json:
+            print(json.dumps({"exit_code": 2, "fehler": NICHT_BELASTBAR,
+                              "quelle": {"format": loaded.fmt, "konvertiert": True, "warnungen": loaded.warnings}},
+                             ensure_ascii=False))
+        else:
+            print(f"Fehler: {NICHT_BELASTBAR}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
+        return 2
+    if loaded.fmt == "PDF":
+        r["befunde"] = pdf_abwerten(r["befunde"])
     code, grund = exit_code(r["befunde"], args.strict)
     r.update({
         "profil": PROFIL.format(h=fmt(args.max_stunden)),

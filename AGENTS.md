@@ -12,10 +12,10 @@ Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Lei
 python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest)
 python3 tests/test_scripts.py CheckDoc.test_formmaengel # einzelner Test (Klasse.Methode)
 python3 scripts/check_antrag.py <antrag> [--max-stunden N] [--strict] [--json]
-python3 scripts/check_doc.py <doku> [--max-pages N] [--strict] [--json]
+python3 scripts/check_doc.py <doku> [--min-pages N] [--max-pages N] [--strict] [--json]
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa examples/beispiel1-nwa.csv
-scripts/export.sh <datei.md> docx|pdf|html              # braucht pandoc; PDF über PDF_ENGINE=lualatex|xelatex
+scripts/export.sh <datei.md> docx|pdf|html              # braucht pandoc; PDF über PDF_ENGINE=lualatex|xelatex, TEXBIN=<bin-Ordner>, FORCE=1 ersetzt Ausgabe
 scripts/dist.sh                                         # Upload-Paket ../abschlussarbeit.zip (ohne Laufarchiv, Caches, Git)
 ```
 

@@ -20,7 +20,7 @@ EXIT-CODE-VERTRAG (mechanische Heuristik, kein Urteil über die Qualität):
   Exit-Code nicht; sie stehen im Bericht bzw. in der JSON-Ausgabe.
 
 Aufruf:
-  python3 check_doc.py dokument.md [--max-pages 15] [--json] [--strict]
+  python3 check_doc.py dokument.md [--min-pages 15] [--max-pages 25] [--json] [--strict]
   python3 check_doc.py dokument.docx   # benötigt pandoc
   python3 check_doc.py dokument.pdf    # benötigt pdftotext (poppler)
 """
@@ -65,17 +65,27 @@ PHRASES = [
     (r"erwartungen (übertroffen|übertrifft)", "Unbelegte Erfolgsbehauptung"),
 ]
 
+# Gruppe "wert" ist der mutmaßliche Geheimwert. Geprüft wird der Wert, nicht die ganze Zeile:
+# „Passwort: <im Passwortmanager>“ ist ein Verweis, „Kennwort: Sommer2026! … <Tresor>“ ein Fund.
 SECRET_PATTERNS = [
     (r"-----BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY-----", "Privater Schlüssel im Dokument"),
-    (r"(?i)\b(passwor(t|d)|kennwort|pwd|secret|api[_-]?key|token)\s*[:=]\s*\S{4,}", "Mögliches Passwort/Secret im Klartext"),
-    (r"(?i)\bpsk\s*[:=]\s*\S{4,}", "Pre-Shared Key im Klartext"),
+    (r"(?i)\b(passwor(t|d)|kennwort|pwd|secret|api[_-]?key|token)\s*[:=]\s*(?P<wert>\S{4,})", "Mögliches Passwort/Secret im Klartext"),
+    (r"(?i)\bpsk\s*[:=]\s*(?P<wert>\S{4,})", "Pre-Shared Key im Klartext"),
 ]
+
+
+def ist_verweis(wert: str) -> bool:
+    """True, wenn der Wert ein Platzhalter oder eine Schwärzung ist und kein Geheimnis."""
+    w = wert.lstrip("`\"'„“*_")
+    return w.startswith(("[[", "<", "{", "$")) or "***" in wert or set(w.strip("`\"'“”.,;")) <= set("xX*•·…-")
 
 UNNUMBERED_OK = {
     "inhaltsverzeichnis", "abbildungsverzeichnis", "tabellenverzeichnis", "abkürzungsverzeichnis",
     "quellenverzeichnis", "literaturverzeichnis", "quellen", "literatur", "anhang", "anlagen",
     "glossar", "erklärung", "eigenständigkeitserklärung", "persönliche erklärung", "deckblatt",
     "änderungshistorie", "versionshistorie", "dokumentinformationen",
+    "hilfsmittel", "anlagenverzeichnis", "kundendokumentation", "administratordokumentation",
+    "glossar und abkürzungsverzeichnis",
 }
 
 WORDS_PER_PAGE = 330  # grobe Schätzung: 11–12 pt, 1,5-zeilig, mit Überschriften/Tabellen
@@ -163,6 +173,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file")
     ap.add_argument("--max-pages", type=float, help="Seitenlimit (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--min-pages", type=float, help="Mindestumfang (nur wenn verifiziert/vorgegeben)")
     ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
     ap.add_argument("--strict", action="store_true", help="Exit 1 bei offenen Platzhaltern oder Geheimnissen")
     args = ap.parse_args()
@@ -217,8 +228,11 @@ def main() -> int:
     secrets = []
     for n, l, _ in rows:
         for pat, hint in SECRET_PATTERNS:
-            if re.search(pat, l) and "[[" not in l and "<" not in l and "***" not in l:
-                secrets.append({"line": n, "hint": hint})
+            for m in re.finditer(pat, l):
+                wert = m.groupdict().get("wert")
+                if wert is None or not ist_verweis(wert):
+                    secrets.append({"line": n, "hint": hint})
+                    break
         for ip in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", l):
             try:
                 addr = ipaddress.ip_address(ip)
@@ -315,6 +329,8 @@ def main() -> int:
     }
     if args.max_pages and pages > args.max_pages:
         result["length_warning"] = f"Geschätzt {pages} Seiten > Limit {args.max_pages} (Schätzung, im exportierten PDF prüfen)"
+    if args.min_pages and pages < args.min_pages:
+        result["length_warning"] = f"Geschätzt {pages} Seiten, unter dem Mindestumfang {args.min_pages} (Schätzung, im exportierten PDF prüfen)"
 
     code = 1 if (args.strict and (placeholders or secrets)) else 0
     result["exit_code"] = code
