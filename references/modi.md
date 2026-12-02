@@ -26,7 +26,7 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 1. Abschnitt und Zweck klären (was soll der Leser danach wissen/glauben können?).
 2. Faktenbasis zusammenstellen: Was steht in Akte/Notizen/Logs? Was fehlt? Bei Lücken entweder kurz nachfragen oder mit Platzhaltern schreiben – nie auffüllen. Ergebnisse, Messwerte und Zeiten aus einer bloßen ANGABE bekommen `[[NACHWEIS: …]]` (Regel in `integritaet.md`, „Faktenbasis zuerst“).
 3. Bei Prüfungsleistungen (B, benotete A/D) zuerst anbieten: Stichpunktgerüst + Leitfragen, die der Prüfling selbst ausformuliert. Formuliert der Nutzer lieber selbst vor und lässt überarbeiten, ist das der bevorzugte Weg. Wünscht er einen Formulierungsvorschlag, schreibe ihn eng an seinen Fakten und markiere, wo seine eigenen Worte/Begründungen hingehören (siehe `integritaet.md`).
-4. Schreiben nach `schreibstil.md`. Entscheidungen immer mit Begründung, Alternativen und Kriterien. Ergebnisse nur mit Beleg oder `[[NACHWEIS: …]]`.
+4. Schreiben nach `schreibstil.md`: nur Projektstoff, jeder Absatz mit prüfbarer Aussage, in der Stimme des Prüflings. Fehlt die Stilprobe in der Projektakte, einmal danach fragen; ohne sie schlicht und kurz schreiben. Beim Überarbeiten eines vorhandenen Textes die Reihenfolge Aussage → Beleg → Aufbau → Rhythmus → Wörter einhalten, Zahlen und Fachbegriffe nicht ändern und jede Änderung in einem Halbsatz begründen. Entscheidungen immer mit Begründung, Alternativen und Kriterien. Ergebnisse nur mit Beleg oder `[[NACHWEIS: …]]`.
 5. Nur diesen Abschnitt ändern. Folgeänderungen an anderen Stellen als Hinweisliste ausgeben.
 6. Am Ende: 3–5 Fragen, die ein Prüfer zu diesem Abschnitt stellen könnte – damit der Prüfling prüft, ob er den Text vertreten kann. Darunter die Liste „Offene Nachweise“ (jeder gesetzte `[[NACHWEIS]]`-Marker mit dem, was ihn auflöst).
 7. Bei Prüfungsleistungen den KI-Einsatz in der Projektakte protokollieren (Datum, Abschnitt, Art). Keine Kennzeichnung ungefragt in den Text schreiben und nicht danach fragen; das geschieht bei Review oder Export (`integritaet.md`, „Kennzeichnung“).
@@ -60,7 +60,7 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 
 **Ziel:** Umfassendes fachliches und formales Review.
 
-1. `check_doc.py` ausführen (liegt die Doku als DOCX/PDF vor, liest das Skript sie direkt; Konvertierungswarnung an den Nutzer weitergeben, bei Exit 2 den Fehler melden und anderes Format erbitten).
+1. `check_doc.py` ausführen; die gemeldeten „Absätze ohne prüfbaren Beleg“ bei Kriterium 9 einzeln ansehen (Kandidaten, kein Urteil) (liegt die Doku als DOCX/PDF vor, liest das Skript sie direkt; Konvertierungswarnung an den Nutzer weitergeben, bei Exit 2 den Fehler melden und anderes Format erbitten).
 2. Unabhängig prüfen lassen (siehe SKILL.md „Unabhängige Qualitätsprüfung“), Rubrik `qualitaetspruefung.md`. Für Kriterium 1 (Fachlichkeit) zusätzlich `techcheck.md` laden und die technischen Aussagen gegen dessen Prüfregeln lesen (z. B. Verfahrenswahl bei WLAN/802.1X, Subnetze, Backup, Cluster).
 3. Alle 12 Kriterien bewerten, Befunde nach Schweregrad, Bericht im festen Format. Prüfpunkt „KI-Kennzeichnung“ aus `qualitaetspruefung.md` anwenden.
 4. Am Ende: die drei wirksamsten nächsten Schritte.

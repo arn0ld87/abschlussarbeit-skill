@@ -584,6 +584,24 @@ class RedteamSkripte(unittest.TestCase):
         for name, tab in richtig.items():
             self.assertEqual(self._summen(tab), [], name)
 
+    # --- check_doc.py: Absätze ohne prüfbaren Beleg (Stilprüfung) ------------------------
+    def test_absatz_ohne_beleg(self):
+        leer = ("Ceph ist ein verteiltes Speichersystem, das von der Virtualisierungsplattform direkt auf den Knoten "
+                "verwaltet wird und über die grafische Oberfläche eingerichtet werden kann. Es bietet den Vorteil, dass "
+                "alle Knoten auf denselben Speicherpool zugreifen und die Replikation der Daten vom System selbst "
+                "übernommen wird, was die Verwaltung im Alltag für die Administratoren spürbar vereinfacht.")
+        belegt = ("Ich habe Ceph auf den drei Knoten testweise eingerichtet und nach einem Neustart den Abgleich "
+                  "beobachtet. Mit der vorhandenen Anbindung dauerte er 38 min, wie das Protokoll in Anlage A2 zeigt, "
+                  "und damit länger als das vereinbarte Wartungsfenster, weshalb ich mich für die Replikation über "
+                  "ZFS entschieden habe und Ceph für dieses Projekt nicht weiter verfolgt habe.")
+        luecke = leer.replace("spürbar vereinfacht.", "spürbar vereinfacht. [[NACHWEIS: Messung]]")
+        kurz = "Ceph ist ein verteiltes Speichersystem."
+        _, r = doc_text("# 1 Umsetzung\n\n" + "\n\n".join([leer, belegt, luecke, kurz, "- " + leer]) + "\n")
+        kandidaten = r["paragraphs_without_evidence"]
+        self.assertEqual([k["line"] for k in kandidaten], [3], kandidaten)
+        self.assertGreaterEqual(kandidaten[0]["words"], 40)
+        self.assertEqual(r["exit_code"], 0, "Kandidaten sind Hinweise und ändern den Exit-Code nicht")
+
     # --- leere Eingabe (S16) -------------------------------------------------------------
     def test_leere_datei_ist_exit2(self):
         for inhalt in ("", "\n\n  \n"):

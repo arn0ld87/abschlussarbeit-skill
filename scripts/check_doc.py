@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mechanische Prüfung einer Facharbeit/Projektdokumentation (Markdown).
 
-Prüft: offene Platzhalter, Floskeln/KI-Muster, Überschriftennummerierung,
+Prüft: offene Platzhalter, Floskeln, Absätze ohne prüfbaren Beleg, Überschriftennummerierung,
 Abbildungs-/Tabellenbeschriftungen und Verweise, Summenzeilen in Tabellen,
 mögliche Geheimnisse, Umfang (Wörter, geschätzte Seiten).
 
@@ -102,6 +102,7 @@ UNNUMBERED_OK = {
     "glossar und abkürzungsverzeichnis",
 }
 
+MIN_WOERTER_ABSATZ = 40  # ab dieser Länge sollte ein Absatz etwas Prüfbares enthalten
 WORDS_PER_PAGE = 330  # grobe Schätzung: 11–12 pt, 1,5-zeilig, mit Überschriften/Tabellen
 
 
@@ -272,6 +273,22 @@ def main() -> int:
         if re.search(r"\blaut (gartner|studie|umfrage|statistik)", l, re.I) and not evidence_ref.search(l):
             claims.append({"line": n, "hint": "Quellenbehauptung ohne Quellenangabe"})
 
+    # Absätze ohne prüfbaren Beleg: Kandidaten für „Was ist die Aussage, was der Beleg?“
+    # (Vorgehen in references/schreibstil.md). Hinweis, kein Urteil: Definitionen und
+    # Überleitungen dürfen ohne Beleg stehen.
+    beleg = re.compile(r"\d|`|\[\[|\b(Abb\.|Abbildung|Tab\.|Tabelle|Anlage|Anhang|Testprotokoll|Protokoll)\b")
+    unbelegt, block = [], []
+    for n, l in prose + [(0, "")]:
+        if l.strip():
+            block.append((n, l))
+            continue
+        if block and not re.match(r"\s*([|#>!<]|[-*+]\s|\d+[.)]\s)", block[0][1]):
+            absatz = " ".join(x.strip() for _, x in block)
+            woerter = len(absatz.split())
+            if woerter >= MIN_WOERTER_ABSATZ and not beleg.search(absatz):
+                unbelegt.append({"line": block[0][0], "words": woerter, "start": absatz[:80]})
+        block = []
+
     # Geheimnisse und öffentliche IPs
     secrets = []
     for n, l, _ in rows:
@@ -385,6 +402,7 @@ def main() -> int:
     result = {
         "file": str(path), "words": words, "estimated_pages": pages,
         "placeholders": placeholders, "phrases": phrases, "secrets": secrets, "unsupported_claims": claims,
+        "paragraphs_without_evidence": unbelegt,
         "heading_issues": heading_issues, "figure_table_issues": fig_issues,
         "sum_mismatches": sums, "perspective": {"ich_form": ich, "neutral": neutral},
         "quelle": {"format": loaded.fmt, "konvertiert": loaded.converted, "warnungen": loaded.warnings},
@@ -422,7 +440,9 @@ def main() -> int:
                 lambda s: f"Z. {s['line']}: Spalte '{s['column']}' – angegeben {s['stated']}, berechnet {s['expected']}")
         section("Gliederung", heading_issues, lambda h: (f"Z. {h['line']}: " if h['line'] else "") + h["issue"])
         section("Abbildungen/Tabellen", fig_issues, lambda h: (f"Z. {h['line']}: " if h['line'] else "") + h["issue"])
-        section("Floskeln/KI-Muster", phrases, lambda p: f"Z. {p['line']}: „{p['match']}“ – {p['hint']}")
+        section("Absätze ohne prüfbaren Beleg (Kandidaten: Was ist die Aussage, was der Beleg?)", unbelegt,
+                lambda u: f"Z. {u['line']}: {u['words']} Wörter – „{u['start']}…“")
+        section("Floskeln", phrases, lambda p: f"Z. {p['line']}: „{p['match']}“ – {p['hint']}")
         print("\nHinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“. Fachliche Richtigkeit, Eigenleistung und Vorgabenkonformität prüft das Review.")
 
     return code
