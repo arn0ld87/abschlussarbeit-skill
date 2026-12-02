@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 – 2026-12-02
+Anlass: Regeln aus acht Wissenschafts-Skills des Projektordners auf Deutsch und Ausbildungsniveau übertragen. Übernommen sind Vorgehen und Regeln in eigenen Worten, keine Texte.
+- `schreibstil.md` neu: Arbeitsfolge Aussage → Beleg → Aufbau → Rhythmus → Wörter; Dichteregel (nur Projektstoff); Beobachtung und Deutung trennen; Zeitform; Stimme des Prüflings aus einer Stilprobe; Muster nach Gruppen, kein Wort ist verboten. Der Rat „lieber 12 dichte Seiten“ ist entfallen, maßgeblich ist der Umfang aus `ihk-anforderungen.md`.
+- Neu: `diagramme.md` (Typwahl, druckfeste Mermaid-Muster für Netzplan, Zeitplan und Ablauf, Prüfliste Diagramm gegen Text), `zahlen-einheiten.md` (Angabe, Rundung, Plausibilität, GB/GiB, Bit/Byte), `praesentation.md` (Aufbau, Folienregeln, Proben, Sichtprüfung).
+- `quellen.md`: vier Prüfschritte, sieben Status je Quelle, Zitiermuster mit Echtheitsmerkmal je Quellentyp, Ausgabeformat für `/fisi-sources`.
+- `qualitaetspruefung.md`: erst die tragenden Aussagen kartieren; jeder Befund mit Fundstelle, Beobachtung, Maßstab, Bedeutung, Empfehlung; „im Dokument nicht enthalten“ statt „nicht gemacht“.
+- `check_doc.py`: neue Liste „Absätze ohne prüfbaren Beleg“ (ab 40 Wörtern ohne Zahl, Verweis, Befehl oder Platzhalter; Hinweis, kein Befund). Rubrik „Floskeln/KI-Muster“ heißt „Floskeln“.
+- Vorlagen: Projektakte mit Abschnitt „Stilprobe“; Netzplan in Graustufen mit `accTitle`; Präsentation endet auf einer Fazitfolie, dahinter Reservefolien.
+- Herkunft: `unslop-academic-writing`, `scientific-writing`, `peer-review`, `scientific-critical-thinking`, `citation-verification`, `uncertainty-and-units`, `scientific-slides` (laut Frontmatter MIT) und `markdown-mermaid-writing` (Apache-2.0, Stilregeln von Superior Byte Works) aus `KalarisLabs/research-agent-skills`. Nicht übernommen: Statistik, Reporting-Richtlinien, DOI-Abfragen, Zeitschriften-Zitierstile, englische Wortlisten, Messunsicherheit nach GUM, Konferenzformate.
+- Noch nicht durch Evals belegt.
+
 ## 1.2.3 – 2026-12-02
 Anlass: Redteam vom 02.12.2026 (`../REDTEAM-BEFUNDE.md`, Skriptbefunde). Nur Skripte und Tests.
 - `check_doc.py`, Geheimnisse: findet jetzt Variablennamen (`MYSQL_ROOT_PASSWORD: …`, `API_KEY_PROD = …`), ausgezeichnete Beschriftungen (`**Passwort:** …`), Zugangsdaten in URLs und Werte in einer Tabellenspalte „Passwort“. Kein Fund mehr bei „Passwort: siehe Passwortmanager“, „Token: keiner“ und ähnlichen Verweisen.

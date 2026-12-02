@@ -16,6 +16,6 @@ Zeitrahmen IHK Leipzig: 13–15 min (siehe `references/ihk-anforderungen.md`). B
 | 10 | Test und Abnahme | Testergebnis, Abnahme | 1:00 |
 | 11 | Soll-Ist-Vergleich | Zeit, Ziele | 1:00 |
 | 12 | Fazit und Ausblick | Lessons Learned | 1:00 |
-| 13 | Abschluss | Danke, ggf. KI-Hinweis (Hilfsmittel) | 0:10 |
+| 13 | Schlussfolie | Fazit in drei Zeilen mit den wichtigsten Zahlen; bleibt im Fachgespräch stehen. Dahinter Reservefolien (Netzplan im Detail, Nutzwertanalyse, Kosten) | 0:10 |
 
-Proben: mindestens zwei Durchläufe mit Stoppuhr; Abweichung > 1 min → kürzen. Folien-PDF als Rückfallebene mitbringen. Alle Zahlen identisch mit der Doku.
+Regeln für Folien, Proben und die Sichtprüfung: `references/praesentation.md`. Proben: mindestens zwei, besser drei Durchläufe mit Stoppuhr; Abweichung > 1 min → kürzen. Folien-PDF als Rückfallebene mitbringen. Alle Zahlen identisch mit der Doku.

@@ -54,10 +54,10 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 | Modus | Zweck | Zusätzlich laden |
 |---|---|---|
 | `/fisi-plan` | Thema, Projektidee, Machbarkeit, Gliederung, Zeitplan | `dokumentarten.md`; bei B `ihk-anforderungen.md`, beim Antrag `antragspruefung-leipzig.md` |
-| `/fisi-write` | Einen Abschnitt erarbeiten oder überarbeiten | `schreibstil.md`, passende Vorlage, `integritaet.md` |
+| `/fisi-write` | Einen Abschnitt erarbeiten oder überarbeiten | `schreibstil.md`, passende Vorlage, `integritaet.md`; bei Messwerten und Kosten `zahlen-einheiten.md`; bei Diagrammen `diagramme.md`; für die Präsentation `praesentation.md` |
 | `/fisi-ihk` | Antrag oder Doku gegen IHK-Vorgaben | `ihk-anforderungen.md`; **Antrag:** `antragspruefung-leipzig.md`, `checklisten.md`; **Doku:** `checklisten.md`, `qualitaetspruefung.md` |
-| `/fisi-techcheck` | Technische Aussagen, Konfigs, Rechnungen, Architektur | `techcheck.md`, `wirtschaftlichkeit.md`, Schweregrade aus `qualitaetspruefung.md`; bei IHK-Doku Stundenrahmen aus `ihk-anforderungen.md` |
-| `/fisi-review` | Fachliches und formales Review einer Doku | `qualitaetspruefung.md`, `checklisten.md`, `techcheck.md` (für Fachlichkeit); bei IHK-Doku `ihk-anforderungen.md`, `integritaet.md` |
+| `/fisi-techcheck` | Technische Aussagen, Konfigs, Rechnungen, Architektur | `techcheck.md`, `wirtschaftlichkeit.md`, `zahlen-einheiten.md`, bei Diagrammen die Prüfliste in `diagramme.md`, Schweregrade aus `qualitaetspruefung.md`; bei IHK-Doku Stundenrahmen aus `ihk-anforderungen.md` |
+| `/fisi-review` | Fachliches und formales Review einer Doku | `qualitaetspruefung.md`, `checklisten.md`, `techcheck.md` (für Fachlichkeit), `schreibstil.md` (für Sprache); bei IHK-Doku `ihk-anforderungen.md`, `integritaet.md` |
 | `/fisi-redteam` | Besonders kritischer Prüfer | `qualitaetspruefung.md`, `techcheck.md`; bei Prüfungsleistungen `integritaet.md` |
 | `/fisi-fachgespraech` | Fachgespräch simulieren, Antworten bewerten | `fachgespraech.md` |
 | `/fisi-sources` | Quellen, Zitate, Aktualität | `quellen.md` |

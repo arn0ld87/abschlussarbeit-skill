@@ -90,9 +90,12 @@ references/              nur bei Bedarf geladen
   techcheck.md           Prüfregeln und typische Fachfehler
   wirtschaftlichkeit.md  Rechenwege (Kosten, Amortisation, TCO, NWA)
   fachgespraech.md       Simulation, Fragenkatalog, Bewertungsskala
-  schreibstil.md         Niveau, roter Faden, Floskelliste
+  schreibstil.md         Zielbild, Aussage und Beleg je Absatz, Stimme des Prüflings, Muster ohne Inhalt
   integritaet.md         Eigenleistung, KI-Kennzeichnung, Erfindungsverbot
-  quellen.md             Quellenrangfolge und Prüfraster
+  quellen.md             Quellenrangfolge, Prüfschritte, Status je Quelle, Zitiermuster
+  diagramme.md           Mermaid-Regeln, druckfeste Muster, Prüfliste Diagramm gegen Text
+  zahlen-einheiten.md    Schreibweise, Rundung und Plausibilität von Messwerten und Beträgen
+  praesentation.md       Aufbau, Folienregeln, Proben, Sichtprüfung
   checklisten.md         Antrag, Doku, Präsentation, Facharbeit, technische Doku
   export.md              Pandoc-Export
 templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)

@@ -50,7 +50,8 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 
 1. Alle technischen Aussagen extrahieren (Behauptung, Ort im Dokument).
 2. Jede Aussage einordnen: korrekt / ungenau / falsch / nicht prüfbar ohne Nachweis. Prüfregeln und typische Fehler in `techcheck.md`.
-3. Konfigurationen und Befehle: Syntax, Version, Voraussetzungen, Sicherheitsfolgen, Prüfbarkeit. Wo möglich gefahrlos nachprüfen (Subnetzrechnung mit `python3 -c "import ipaddress; …"`, Rechnungen mit `scripts/wirtschaftlichkeit.py`). Nie Befehle gegen fremde/produktive Systeme ausführen.
+3. Zahlen und Diagramme: Schreibweise, Rundung und Plausibilität nach `zahlen-einheiten.md`; jedes Diagramm mit der Prüfliste „Diagramm gegen Text“ aus `diagramme.md` gegen Tabellen und Text halten.
+3a. Konfigurationen und Befehle: Syntax, Version, Voraussetzungen, Sicherheitsfolgen, Prüfbarkeit. Wo möglich gefahrlos nachprüfen (Subnetzrechnung mit `python3 -c "import ipaddress; …"`, Rechnungen mit `scripts/wirtschaftlichkeit.py`). Nie Befehle gegen fremde/produktive Systeme ausführen.
 4. Architektur: Passt die Lösung zu den Anforderungen? Single Points of Failure, Sicherheitszonen, Backup-Regel, Rechte nach Least Privilege?
 5. Tests: Verifiziert jeder Test eine Anforderung? Gibt es für jede Muss-Anforderung einen Test?
 6. Bei IHK-Doku: Stundensummen gegen den Rahmen aus `ihk-anforderungen.md` prüfen.
@@ -99,7 +100,7 @@ Ausgabe: Berichtsformat aus `qualitaetspruefung.md`, die Befundtabellen um die S
 
 **Ziel:** Quellenqualität und korrekte Belegführung.
 
-Ablauf und Bewertungsraster in `quellen.md`. Ausgabe: Tabelle je Quelle (Typ, Seriosität, Aktualität, Fundstelle eindeutig, Zitierweise, Befund) plus Liste unbelegter Aussagen im Text. Quellen, die du nicht abrufen kannst, als „nicht geprüft“ kennzeichnen – nie als korrekt bestätigen.
+Ablauf, Status je Quelle, Zitiermuster und Ausgabeformat in `quellen.md`. Jede Quelle durchläuft die vier Schritte (auffinden, abgleichen, Aussage prüfen, Gültigkeit) und bekommt genau einen Status. Quellen, die du nicht abrufen kannst, sind „nicht geprüft“ – nie „bestätigt“.
 
 ## /fisi-export
 

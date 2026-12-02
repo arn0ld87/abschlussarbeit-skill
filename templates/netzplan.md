@@ -5,31 +5,31 @@ Adressen in Dokumentationen anonymisieren: private Netze (RFC 1918) beibehalten 
 ## Logischer Netzplan
 
 ```mermaid
-
-flowchart LR
+flowchart TB
+    accTitle: Logischer Netzplan (Soll)
+    accDescr: Firewall und Core-Switch verbinden die Netze des Projekts.
     inet(("Internet"))
     fw["Firewall<br/>Modell: noch offen"]
     sw["Core-Switch"]
+    cl["Clientnetz"]
+    srv["Servernetz"]
+    mgmt["Managementnetz"]
 
     inet --- fw
     fw --- sw
+    sw ---|"VLAN 10"| cl
+    sw ---|"VLAN 20"| srv
+    sw ---|"VLAN 99"| mgmt
 
-    sw ---|"VLAN 10"| cl["Clientnetz"]
-    sw ---|"VLAN 20"| srv["Servernetz"]
-    sw ---|"VLAN 99"| mgmt["Managementnetz"]
-
-    classDef internet fill:#e2e8f0,stroke:#64748b,color:#0f172a
-    classDef firewall fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
-    classDef switch fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
-    classDef network fill:#f0fdf4,stroke:#16a34a,color:#14532d
-
-    class inet internet
-    class fw firewall
-    class sw switch
-    class cl,srv,mgmt network
+    classDef geraet fill:#ffffff,stroke:#000000,stroke-width:2px,color:#000000
+    classDef netz fill:#e5e5e5,stroke:#000000,stroke-width:1px,color:#000000
+    class fw,sw geraet
+    class cl,srv,mgmt netz
 ```
 
-Abb. N: Logischer Netzplan (Soll) – [[OFFEN: anpassen]]
+Abb. N: Logischer Netzplan (Soll); weiße Kästen sind Geräte, graue sind Netze (eigene Darstellung) – [[OFFEN: anpassen]]
+
+Regeln, weitere Muster (Zeitplan, Ablauf) und die Prüfliste „Diagramm gegen Text“: `references/diagramme.md`.
 
 ## IP-Adressplan
 
