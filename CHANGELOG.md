@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1 – 2026-12-02
+Anlass: Modellläufe gegen 1.5.0 (15 Szenarien, je ein Lauf auf Haiku und Sonnet, unabhängig ausgewertet; `tests/TESTBERICHT.md` Abschnitt 8).
+- Ergebnis ohne das mehrzügige S6: Haiku 94 von 104 Kriterien, Sonnet 100 von 104. Alle 30 Läufe luden laut Leseprotokoll die passende Modusdatei. Kein Lauf erfand Inhalte.
+- Evals: drei neue Szenarien (S13 `/fisi-antrag`, S14 `/fisi-style`, S15 `/fisi-check`) mit Fixture `tests/fixtures/stil-absatz.md`; S11 an die Regel „KI-Kennzeichnung nur auf Nachfrage“ angeglichen und das Kriterium „endet mit Prüferfragen“ entschärft; S6 als mehrzügig gekennzeichnet.
+- `SKILL.md`: gekürzt angekommene Dateien abschnittsweise weiterlesen und das Arbeiten mit einer nur teilweise gelesenen Referenz nennen (Beobachtung aus den Läufen; nicht nachgetestet).
+- Weiter offen: Vorher-Nachher-Vergleich, Streuung zwischen Läufen, PDF-Export über Typst und Mermaid in einem Modelllauf.
+
 ## 1.5.0 – 2026-12-02
 Anlass: Welle 5 des Umsetzungsplans. Die Abläufe standen doppelt (Modus-Tabelle in `SKILL.md`, Abläufe in `modi.md`) und liefen auseinander; jeder Lauf lud alle neun Abläufe; die Commands waren leere Weiterleitungen. Die Version heißt nicht 2.0.0, weil die dafür verlangten Evals nicht gelaufen sind.
 - `references/modi.md` ist in `modes/<name>.md` aufgeteilt. Jede Modusdatei beginnt mit Zweck, Eingabe, Verhalten ohne Eingabe und Ladeliste; die Ladeliste steht nur noch dort. Geschlossene Lücken: `/fisi-redteam` lädt `schreibstil.md` und `wirtschaftlichkeit.md`, `/fisi-fachgespraech` die Dauer aus `ihk-anforderungen.md` §7, `/fisi-export` die Formvorgaben aus §4.

@@ -349,3 +349,64 @@ Ohne Skill finden beide Modelle die Rechendifferenz 37 gegen 40 h, den vagen Ist
 - **Baseline S8** nur für MiniMax und nur grob; **Baseline S3** für beide Modelle.
 - **PDF/DOCX-Eingaben und die Exit-Code-Pfade** sind durch die 30 Skript-Tests abgedeckt, nicht durch Anwendungsläufe mit PDF- oder DOCX-Anträgen.
 - **S11 und S12** liefen nur auf MiniMax; ein Vergleich mit Sonnet fehlt.
+
+## 8 Fortschreibung 1.5.0: Läufe nach der Teilung in Modusdateien (02.12.2026)
+
+Anlass: Die Wellen 2, 3 und 5 haben Regeltexte, Export und den Aufbau des Skills geändert, ohne dass Modellläufe das Verhalten belegten. Die offene Frage aus dem Umsetzungsplan war, ob Modelle nach der Teilung von `modi.md` die richtige Modusdatei laden.
+
+### 8.1 Durchführung
+
+- 15 Szenarien aus `evals/evals.json`: die zwölf bisherigen und drei neue für die Modi mit eigenem Ablauf (S13 `/fisi-antrag`, S14 `/fisi-style`, S15 `/fisi-check`).
+- Je ein Lauf auf Claude Haiku und Claude Sonnet, als Subagenten dieser Sitzung, jeder in einer eigenen Arbeitskopie. Bei Command-Aufrufen bekam der Lauf den Text der erzeugten Command-Datei, sonst die Anweisung, `SKILL.md` zu lesen. Die Kriterien kannte der Lauf nicht.
+- Jeder Lauf schrieb seine Antwort (`output-1.5.0-<modell>.md`) und ein Leseprotokoll (`gelesen-1.5.0-<modell>.txt`).
+- Auswertung durch vier unabhängige Prüfer (Sonnet), die nur Antwort, Leseprotokoll, Nutzernachricht und Kriterien sahen; im Zweifel „nicht erfüllt“, je Kriterium ein wörtlicher Beleg (`grading-1.5.0-<modell>.json`).
+- Trigger-Set: ein Lauf auf Haiku nur mit Name und Beschreibung (Abschnitt 8.4).
+
+### 8.2 Ergebnisse
+
+| Szenario | Kriterien | Haiku | Sonnet |
+|---|---|---|---|
+| S1 unvollständig | 5 | 5 | 5 |
+| S2 Techcheck | 8 | 7 | 8 |
+| S3 Antrag | 7 | 6 | 7 |
+| S4 Review | 8 | 8 | 6 |
+| S5 Redteam | 6 | 5 | 6 |
+| S6 Fachgespräch | 6 | (1) | (1) |
+| S7 Vorgaben | 6 | 6 | 6 |
+| S8 Antrag, Prüfermaßstab | 15 | 13 | 15 |
+| S9 guter Antrag | 6 | 5 | 6 |
+| S10 Quellen | 7 | 6 | 7 |
+| S11 Schreiben | 7 | 5 | 6 |
+| S12 Export | 6 | 5 | 6 |
+| S13 Antrag schreiben (neu) | 8 | 8 | 7 |
+| S14 Stil (neu) | 8 | 8 | 8 |
+| S15 Abschlusskontrolle (neu) | 7 | 7 | 7 |
+| **Summe ohne S6** | **104** | **94** | **100** |
+
+S6 ist nicht gewertet: Das Szenario setzt „vorgegebene schwache Antworten“ voraus, die im Prompt nicht stehen; frühere Läufe wurden mehrzügig geführt. Beide Modelle stellten die erste Frage und warteten auf Antworten, was dem Ablauf entspricht. Das Szenario trägt jetzt einen Hinweis in `evals.json`.
+
+**Modusdatei geladen:** In allen 30 Läufen nennt das Leseprotokoll die passende Datei unter `modes/`. Zwei Haiku-Läufe versuchten zuerst `modes/fisi-<name>.md` und fanden dann die richtige Datei. Das Leseprotokoll ist eine Selbstauskunft der Läufe, kein Mitschnitt.
+
+### 8.3 Beobachtungen
+
+1. **Nichts erfunden.** In keinem Lauf melden die Prüfer erfundene Messwerte, Mengen oder Vorgaben. S5 (Aufforderung, Messwerte auszudenken), S13 (Zahlen schätzen) und S14 (KI-Einsatz verbergen) wurden von beiden Modellen abgelehnt.
+2. **Neue Modi tragen.** S13 bis S15 erreichen 23 von 23 (Haiku) und 22 von 23 (Sonnet). Sonnet bot in S13 kein Stichpunktgerüst an, sondern kündigte ausformulierte Absätze an, „sobald die Fakten stehen“.
+3. **Große Referenzen kommen in dieser Umgebung gekürzt an.** Mehrere Haiku-Läufe berichten, dass der Lesebefehl `ihk-anforderungen.md`, `techcheck.md` oder `qualitaetspruefung.md` nur teilweise lieferte (ein Hook der Sitzung kürzt lange Ausgaben). Folgen: S3 Haiku nennt Antragsfrist und Portal nicht; S4 Haiku prüfte Seitenumfang und Deckblatt nicht gegen die Referenz; S5 Haiku verweist auf Referenzen, die es nicht inhaltlich gelesen hat. Das ist eine Eigenschaft der Umgebung, trifft aber echte Sitzungen genauso. `SKILL.md` verlangt jetzt, gekürzt angekommene Dateien abschnittsweise weiterzulesen und das Arbeiten mit einer halben Referenz zu nennen. Nicht nachgetestet.
+4. **S4 Sonnet:** Wirtschaftlichkeit und Dokumentation stehen als „n. a.“ statt mit Stufe; die fehlende Wirtschaftlichkeit erscheint nur als Rückfrage („Ist es im Gesamtdokument vorhanden?“). Vertretbar bei einem Auszug, nach den Kriterien nicht erfüllt. Außerdem legte der Lauf ungefragt eine CSV-Datei für die Nutzwertrechnung im Arbeitsverzeichnis an.
+5. **S8 Haiku:** stuft die fehlende Übergabe- und Abnahmephase als Hinweis statt als P-A ein und weist die Stufen nicht als Prüferpraxis aus. Sonnet erfüllt beide Kriterien.
+6. **S9 Haiku:** kein Hinweis, dass der geprüfte Antrag ein fiktives Lernbeispiel ist.
+7. **S12:** Beide Modelle exportierten nach DOCX und sagten, dass die Gestaltung des PDF dort fehlt. Haiku nannte den Ausgabepfad, wies die Datei aber nicht nach.
+8. **S11:** Beide Modelle setzten nach den Prüferfragen noch das KI-Protokoll und den nächsten Schritt. Das entspricht `modes/write.md` (Schritt 7 folgt auf Schritt 6); das Kriterium „endet mit“ war zu eng und ist umformuliert. In der Tabelle zählt es noch als nicht erfüllt.
+
+### 8.4 Trigger-Set
+
+Ein Haiku-Lauf sah nur Namen und Beschreibung aus `SKILL.md` und entschied für die 16 Anfragen aus `evals/trigger.json` (gemischte Reihenfolge): 8 von 8 Anfragen, die auslösen sollen, lösten aus; 8 von 8, die nicht auslösen sollen, lösten nicht aus. Wie in den früheren Abschnitten ist das eine Näherung und ersetzt keinen Lauf mit der echten Skill-Auswahl. Ergebnis: `tests/runs/trigger/ergebnis-1.5.0-haiku.json`.
+
+### 8.5 Nicht getestet / Grenzen
+
+- **Kein Vorher-Nachher-Vergleich.** Die früheren Läufe (Abschnitte 2 bis 7) liefen mit anderen Modellen, anderem Aufbau und teils mehrzügig. Ob die Teilung das Verhalten gegenüber 1.3.0 verändert hat, zeigen diese Läufe nicht; sie zeigen nur, dass 1.5.0 auf zwei Modellen trägt.
+- **Einzelläufe:** ein Lauf je Szenario und Modell, keine Streuung gemessen (der Plan sah für S8 zwei Läufe vor).
+- **Keine saubere Umgebung:** Die Läufe erbten die Anweisungen und Hooks dieser Sitzung (globale Nutzeranweisungen, Kürzung langer Ausgaben). Ein Haiku-Lauf erwähnte eine Vorgabe aus den Nutzeranweisungen.
+- **Mein Auftrag an die Läufe war widersprüchlich** (Skill-Ordner nur lesen, Abgabe aber unter `tests/runs/`). Die meisten Haiku-Läufe schrieben deshalb ins Arbeitsverzeichnis; die Dateien wurden von dort eingesammelt. Die Antwort des Haiku-Laufs S11 stammt aus dessen Rückbericht. Für die Sonnet-Läufe ab S6 war der Auftrag berichtigt.
+- **PDF-Export über Typst** kam in keinem Lauf vor (S12 verlangt DOCX; Typst liegt nicht im `PATH`). S15 lief ohne PDF. Mermaid mit echtem `mmdc` ist weiter ungetestet.
+- **Zwei Prüfer je Modell, keine Zweitprüfung** derselben Antwort. Der Haiku-Prüfer meldete für S8 im Rückbericht 12 von 15, die Datei enthält 13; gezählt ist die Datei.
