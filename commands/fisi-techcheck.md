@@ -1,8 +1,11 @@
 ---
-description: Technische Aussagen, Konfigurationen und Berechnungen prüfen (Skill abschlussarbeit)
-argument-hint: [Datei oder Anliegen]
+description: Technische Aussagen, Konfigurationen, Rechnungen und Architektur prüfen (Skill abschlussarbeit)
+argument-hint: <datei oder eingefügter Abschnitt>
 ---
 
-Nutze den Skill `abschlussarbeit` im Modus `/fisi-techcheck`. Lies dazu SKILL.md und den Abschnitt `/fisi-techcheck` in `references/modi.md`.
+<!-- Erzeugt von scripts/gen_commands.py aus modes/techcheck.md. Nicht von Hand ändern. -->
+Nutze den Skill `abschlussarbeit` im Modus `/fisi-techcheck`. Lies zuerst `SKILL.md` des Skills, dann `modes/techcheck.md` (beide im Skill-Ordner, nicht im Arbeitsverzeichnis) und führe den Ablauf dort Schritt für Schritt aus.
 
-Anliegen/Datei: $ARGUMENTS
+Eingabe: $ARGUMENTS
+
+Ist die Eingabe leer: nach dem zu prüfenden Text oder der Datei fragen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.

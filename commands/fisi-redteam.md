@@ -1,8 +1,11 @@
 ---
-description: Kritischer Prüfer sucht Widersprüche und Schwächen (Skill abschlussarbeit)
-argument-hint: [Datei oder Anliegen]
+description: "Härtester realistischer Prüfer: Widersprüche und Schwächen suchen (Skill abschlussarbeit)"
+argument-hint: <antrag oder doku>
 ---
 
-Nutze den Skill `abschlussarbeit` im Modus `/fisi-redteam`. Lies dazu SKILL.md und den Abschnitt `/fisi-redteam` in `references/modi.md`.
+<!-- Erzeugt von scripts/gen_commands.py aus modes/redteam.md. Nicht von Hand ändern. -->
+Nutze den Skill `abschlussarbeit` im Modus `/fisi-redteam`. Lies zuerst `SKILL.md` des Skills, dann `modes/redteam.md` (beide im Skill-Ordner, nicht im Arbeitsverzeichnis) und führe den Ablauf dort Schritt für Schritt aus.
 
-Anliegen/Datei: $ARGUMENTS
+Eingabe: $ARGUMENTS
+
+Ist die Eingabe leer: nach der Datei fragen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.

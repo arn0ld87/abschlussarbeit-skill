@@ -1,8 +1,11 @@
 ---
-description: Umfassendes fachliches und formales Review (Skill abschlussarbeit)
-argument-hint: [Datei oder Anliegen]
+description: "Fachliches und formales Review einer Dokumentation (kein Projektantrag: dafür `/fisi-ihk`) (Skill abschlussarbeit)"
+argument-hint: "<doku: .md, .docx, .odt, .pdf>"
 ---
 
-Nutze den Skill `abschlussarbeit` im Modus `/fisi-review`. Lies dazu SKILL.md und den Abschnitt `/fisi-review` in `references/modi.md`.
+<!-- Erzeugt von scripts/gen_commands.py aus modes/review.md. Nicht von Hand ändern. -->
+Nutze den Skill `abschlussarbeit` im Modus `/fisi-review`. Lies zuerst `SKILL.md` des Skills, dann `modes/review.md` (beide im Skill-Ordner, nicht im Arbeitsverzeichnis) und führe den Ablauf dort Schritt für Schritt aus.
 
-Anliegen/Datei: $ARGUMENTS
+Eingabe: $ARGUMENTS
+
+Ist die Eingabe leer: nach der Datei fragen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.

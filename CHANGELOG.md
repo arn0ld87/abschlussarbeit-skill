@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0 – 2026-12-02
+Anlass: Welle 5 des Umsetzungsplans. Die Abläufe standen doppelt (Modus-Tabelle in `SKILL.md`, Abläufe in `modi.md`) und liefen auseinander; jeder Lauf lud alle neun Abläufe; die Commands waren leere Weiterleitungen. Die Version heißt nicht 2.0.0, weil die dafür verlangten Evals nicht gelaufen sind.
+- `references/modi.md` ist in `modes/<name>.md` aufgeteilt. Jede Modusdatei beginnt mit Zweck, Eingabe, Verhalten ohne Eingabe und Ladeliste; die Ladeliste steht nur noch dort. Geschlossene Lücken: `/fisi-redteam` lädt `schreibstil.md` und `wirtschaftlichkeit.md`, `/fisi-fachgespraech` die Dauer aus `ihk-anforderungen.md` §7, `/fisi-export` die Formvorgaben aus §4.
+- `/fisi-ihk`: der Sammelabsatz mit zwölf Anweisungen ist in nummerierte Schritte mit je einem prüfbaren Ende geteilt, getrennt nach Antrag und Dokumentation.
+- Neue Modi mit eigenem Ablauf: `/fisi-antrag` (Vorlage füllen, Katalog, `check_antrag.py`, Antragsformat), `/fisi-style` (Stilprobe, absatzweise Überarbeitung, Gegenprobe auf unveränderte Zahlen und Fachbegriffe), `/fisi-check` (Abschlusskontrolle mit `check_doc.py`, `check_pdf.py`, Pflichtteilen und „abgabebereit: ja/nein“).
+- `SKILL.md`: 91 statt 109 Zeilen, rund 3.400 statt 6.500 Tokens Grundlast (vorher mit `modi.md`). Modusliste ohne Ladespalte, dafür „Nicht dafür“; Satz zu relativen Pfaden; kein Werkzeugname mehr (`Edit`); Themenliste und Dateiliste gestrichen. Das Ziel von 80 Zeilen ist nicht erreicht.
+- `commands/` wird mit `scripts/gen_commands.py` aus den Modusdateien erzeugt (zwölf Dateien, mit passendem `argument-hint` und Verhalten bei leerer Eingabe).
+- „Lehren aus zwei echten Anträgen“ liegt in `examples/antrag-lehren.md`; der Katalog verweist darauf.
+- Tests: Klasse `Struktur` (Kopf jeder Modusdatei, jede genannte Datei existiert, `SKILL.md` kennt jeden Modus, Umfang, Commands entsprechen der Erzeugung, Größe des Antragslaufs).
+- Antragslauf (`SKILL.md`, `modes/ihk.md`, `ihk-anforderungen.md`, `checklisten.md`, Katalog): rund 15.400 Tokens statt 17.600; das Planziel von 14.000 ist nicht erreicht.
+- Doppelte Skill-Einträge (`abschlussarbeit:abschlussarbeit`, `fisi:fisi`): Ursache sind zwei in das Claude-Konto hochgeladene ältere Fassungen, die nach `~/.claude/skills/synced/` gespiegelt werden. Am Skill ist dafür nichts zu ändern; die Fassungen müssen im Konto entfernt werden.
+- Noch nicht durch Evals belegt. Das Teilen der Modusdatei kann das Verhalten verschlechtern, wenn ein Modell die Modusdatei nicht lädt; ein Vorher-Nachher-Vergleich steht aus.
+
 ## 1.4.0 – 2026-12-02
 Anlass: Welle 3 des Umsetzungsplans. Der PDF-Export erfüllte die Formvorgaben nicht (Zeilenabstand zu eng, kein Deckblatt, Inhaltsverzeichnis nicht auf eigenem Blatt, Teile nur von Hand zusammenfügbar). Der Satz läuft jetzt über Typst, Gestaltung nach dem eingereichten Projektantrag.
 - `export.sh`: PDF über Pandoc → Typst (`assets/pandoc-fisi.typ`, `assets/fisi.typ`). LaTeX entfällt samt `PDF_ENGINE`, `TEXBIN`, `LINESTRETCH`, `DOCUMENTCLASS`. Neu: `TYPST`, `ZEILENVORSCHUB`, `TABELLENZEILE`, `FONTPATH`, `DECKBLATT`, `TOC`, `ANTRAG_PDF`, `NACHWEIS_PDF`, `KURZTITEL`, `FUSSTEXT`, `MMDC`. Ohne Typst Exit 2.

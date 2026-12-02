@@ -1,8 +1,11 @@
 ---
 description: Quellen, Zitate und Aktualität prüfen (Skill abschlussarbeit)
-argument-hint: [Datei oder Anliegen]
+argument-hint: <datei oder Quellenliste>
 ---
 
-Nutze den Skill `abschlussarbeit` im Modus `/fisi-sources`. Lies dazu SKILL.md und den Abschnitt `/fisi-sources` in `references/modi.md`.
+<!-- Erzeugt von scripts/gen_commands.py aus modes/sources.md. Nicht von Hand ändern. -->
+Nutze den Skill `abschlussarbeit` im Modus `/fisi-sources`. Lies zuerst `SKILL.md` des Skills, dann `modes/sources.md` (beide im Skill-Ordner, nicht im Arbeitsverzeichnis) und führe den Ablauf dort Schritt für Schritt aus.
 
-Anliegen/Datei: $ARGUMENTS
+Eingabe: $ARGUMENTS
+
+Ist die Eingabe leer: nach der Datei oder der Quellenliste fragen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.

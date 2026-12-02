@@ -1,8 +1,11 @@
 ---
-description: Thema, Projektidee, Machbarkeit, Gliederung und Zeitplan entwickeln (Skill abschlussarbeit)
-argument-hint: [Datei oder Anliegen]
+description: Thema, Projektidee, Machbarkeit, Gliederung und Zeitplan klären (Skill abschlussarbeit)
+argument-hint: "[Thema, Idee oder Notizen]"
 ---
 
-Nutze den Skill `abschlussarbeit` im Modus `/fisi-plan`. Lies dazu SKILL.md und den Abschnitt `/fisi-plan` in `references/modi.md`.
+<!-- Erzeugt von scripts/gen_commands.py aus modes/plan.md. Nicht von Hand ändern. -->
+Nutze den Skill `abschlussarbeit` im Modus `/fisi-plan`. Lies zuerst `SKILL.md` des Skills, dann `modes/plan.md` (beide im Skill-Ordner, nicht im Arbeitsverzeichnis) und führe den Ablauf dort Schritt für Schritt aus.
 
-Anliegen/Datei: $ARGUMENTS
+Eingabe: $ARGUMENTS
+
+Ist die Eingabe leer: nach Thema und Art der Arbeit fragen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.

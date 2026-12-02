@@ -783,7 +783,8 @@ class Referenzen(unittest.TestCase):
         }
         import re
         funde = []
-        dateien = [d for d in sorted(self.REF.glob("*.md")) if d.name != "ihk-anforderungen.md"] + [ROOT / "SKILL.md"]
+        dateien = ([d for d in sorted(self.REF.glob("*.md")) if d.name != "ihk-anforderungen.md"]
+                   + sorted((ROOT / "modes").glob("*.md")) + [ROOT / "SKILL.md"])
         for d in dateien:
             for nr, z in enumerate(d.read_text(encoding="utf-8").splitlines(), 1):
                 for name, m in muster.items():
@@ -853,10 +854,8 @@ class Referenzen(unittest.TestCase):
         letzte5 = i[-5:]
         self.assertEqual(letzte5, list(range(letzte5[0], letzte5[0] + 5)), "Ausgabeformat 1–5 zusammenhängend")
         self.assertGreater(next(n for n, l in enumerate(zeilen) if l.startswith("**Profil:**")), letzte5[-1])
-        m = self.lies("references/modi.md")
-        self.assertIn("V, V (soll) oder P", m)
-        redteam = m.split("## /fisi-redteam")[1].split("## /fisi-fachgespraech")[0]
-        self.assertIn("Ist das Dokument ein Projektantrag", redteam)
+        self.assertIn("V, V (soll) oder P", self.lies("modes/ihk.md"))
+        self.assertIn("Ist das Dokument ein Projektantrag", self.lies("modes/redteam.md"))
 
     def test_export_md_verspricht_nichts_falsches(self):
         e = self.lies("references/export.md")
@@ -1076,6 +1075,127 @@ class TypstExport(unittest.TestCase):
             r = export(md, "pdf", pdf, FORCE=None)
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertEqual(pdf.read_bytes(), b"alt")
+
+
+class Struktur(unittest.TestCase):
+    """Welle 5: Modusdateien, SKILL.md, erzeugte Commands und Größenbudgets."""
+
+    MODI = sorted(ROOT.glob("modes/*.md"))
+    KOPF = ("Zweck:", "Eingabe:", "Ohne Eingabe:", "Lade:")
+    ENDUNGEN = (".md", ".py", ".sh", ".typ", ".csv")
+    # Dateien des Nutzers, keine Skill-Dateien (Name ohne Ordner)
+    NUTZERDATEIEN = {"projektakte.md", "dokument.md", "doku.md", "datei.md"}
+    # Weitere Ausnahmen, je mit Grund.
+    AUSNAHMEN = set()
+    # dokumentarten.md nennt Vorlagen ohne Ordner (Spalte „Vorlage“); sie liegen in templates/ (sonst gilt references/).
+    VORLAGEN_OHNE_ORDNER = {"dokumentarten.md"}
+
+    def lies(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def verweise(self, text):
+        """Dateinamen in Backticks (auch innerhalb von Befehlen) mit passender Endung."""
+        out = []
+        for span in re.findall(r"`([^`\n]+)`", text):
+            for tok in re.findall(r"[^\s|\[\]()\"„“,;]+", span):
+                tok = tok.rstrip(".:")
+                if tok.endswith(self.ENDUNGEN) and not tok.startswith("."):  # „.md“ allein nennt nur eine Endung
+                    out.append(tok)
+        return out
+
+    def fehlende(self, datei):
+        fehlt = []
+        for tok in self.verweise(datei.read_text(encoding="utf-8")):
+            if any(c in tok for c in "<>*") or tok in self.AUSNAHMEN:
+                continue
+            if "/" in tok:
+                ziel = ROOT / tok
+            elif tok in self.NUTZERDATEIEN:
+                continue
+            elif tok.endswith((".py", ".sh")):
+                ziel = ROOT / "scripts" / tok
+            elif datei.name in self.VORLAGEN_OHNE_ORDNER and (ROOT / "templates" / tok).is_file():
+                ziel = ROOT / "templates" / tok
+            else:
+                ziel = ROOT / "references" / tok
+            if not ziel.is_file():
+                fehlt.append(f"{datei.relative_to(ROOT)}: {tok}")
+        return fehlt
+
+    def test_modusdateien_haben_kopf(self):
+        self.assertEqual(len(self.MODI), 12)
+        for d in self.MODI:
+            zeilen = d.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(zeilen[0], f"# /fisi-{d.stem}", d.name)
+            schritt = next((n for n, z in enumerate(zeilen) if re.match(r"\d+\. ", z)), len(zeilen))
+            for k in self.KOPF:
+                n = sum(1 for z in zeilen[:schritt] if z.startswith(k))
+                self.assertEqual(n, 1, f"{d.name}: genau eine Zeile {k!r} vor dem ersten Schritt, gefunden {n}")
+
+    def test_genannte_dateien_existieren(self):
+        fehlt = []
+        for d in self.MODI + [ROOT / "SKILL.md"] + sorted((ROOT / "references").glob("*.md")):
+            fehlt += self.fehlende(d)
+        self.assertEqual(fehlt, [], "Verweise auf nicht vorhandene Dateien")
+
+    def test_skill_md_kennt_jeden_modus(self):
+        skill = self.lies("SKILL.md")
+        namen = {d.stem for d in self.MODI}
+        tabelle = set(re.findall(r"^\| `/fisi-([\w-]+)` \|", skill, re.M))
+        self.assertEqual(tabelle, namen, "Modus-Tabelle in SKILL.md und modes/ stimmen nicht überein")
+        self.assertNotIn("Zusätzlich laden", skill)
+        self.assertNotIn("modi.md", skill)
+        desc = re.search(r"^description: (.*)$", skill, re.M).group(1)
+        for n in sorted(namen):
+            self.assertRegex(desc, rf"(?<![\w-])(/fisi)?-{n}(?![\w-])", f"description nennt {n} nicht")
+
+    def test_skill_md_umfang(self):
+        pfad = ROOT / "SKILL.md"
+        self.assertLessEqual(len(pfad.read_text(encoding="utf-8").splitlines()), 95)
+        self.assertLessEqual(pfad.stat().st_size, 12250)
+
+    def test_commands_entsprechen_der_erzeugung(self):
+        skript = ROOT / "scripts" / "gen_commands.py"
+
+        def lauf(wurzel):
+            return subprocess.run([sys.executable, str(wurzel / "scripts" / "gen_commands.py"), "--check"],
+                                  capture_output=True, text=True)
+
+        p = lauf(ROOT)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        with tempfile.TemporaryDirectory() as tmp:
+            kopie = Path(tmp) / "skill"
+            shutil.copytree(ROOT / "modes", kopie / "modes")
+            shutil.copytree(ROOT / "commands", kopie / "commands")
+            (kopie / "scripts").mkdir()
+            shutil.copy(skript, kopie / "scripts" / "gen_commands.py")
+            self.assertEqual(lauf(kopie).returncode, 0)
+            cmd = kopie / "commands" / "fisi-check.md"
+            cmd.write_text(cmd.read_text(encoding="utf-8") + "\nVon Hand ergänzt\n", encoding="utf-8")
+            p = lauf(kopie)
+            self.assertEqual(p.returncode, 1, p.stderr)
+            self.assertIn("fisi-check.md", p.stderr)
+            shutil.copy(ROOT / "commands" / "fisi-check.md", cmd)
+            modus = kopie / "modes" / "check.md"
+            modus.write_text("\n".join(z for z in modus.read_text(encoding="utf-8").splitlines()
+                                       if not z.startswith("Lade:")) + "\n", encoding="utf-8")
+            p = lauf(kopie)
+            self.assertEqual(p.returncode, 2, p.stderr)
+
+    def test_antragslauf_groesse(self):
+        teile = ["SKILL.md", "modes/ihk.md", "references/ihk-anforderungen.md", "references/checklisten.md",
+                 "references/antragspruefung-leipzig.md"]
+        groessen = {t: (ROOT / t).stat().st_size for t in teile}
+        summe = sum(groessen.values())
+        # Planziel waren 14.000 Tokens (49.000 Bytes); erreicht sind rund 15.400 (vorher 17.600).
+        # Die Grenze hier hält den erreichten Stand fest, damit der Lauf nicht wieder wächst.
+        self.assertLess(summe, 55000, f"Summe {summe} Bytes; Einzelgrößen {groessen}")
+
+    def test_lehren_ausgelagert(self):
+        self.assertIn("Was gut funktioniert", self.lies("examples/antrag-lehren.md"))
+        a = self.lies("references/antragspruefung-leipzig.md")
+        self.assertNotIn("Was gut funktioniert", a)
+        self.assertIn("examples/antrag-lehren.md", a)
 
 
 if __name__ == "__main__":

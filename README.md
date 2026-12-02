@@ -36,11 +36,14 @@ Der Skill springt bei Anliegen wie „Projektantrag prüfen“, „Facharbeit ü
 | Modus | Beispiel |
 |---|---|
 | `/fisi-plan` | `/fisi-plan Ich will ein Backup-Konzept für unsere Proxmox-Umgebung als IHK-Projekt machen` |
+| `/fisi-antrag` | `/fisi-antrag Projektantrag für ein Backup-Konzept aufsetzen` |
 | `/fisi-write` | `/fisi-write Kapitel 4.2 Entscheidung – hier meine Notizen: …` |
+| `/fisi-style` | `/fisi-style kapitel-4.md` |
 | `/fisi-ihk` | `/fisi-ihk antrag.md` |
 | `/fisi-techcheck` | `/fisi-techcheck doku.md` |
 | `/fisi-review` | `/fisi-review doku.md` |
 | `/fisi-redteam` | `/fisi-redteam doku.md` |
+| `/fisi-check` | `/fisi-check doku.md doku.pdf` |
 | `/fisi-fachgespraech` | `/fisi-fachgespraech doku.md` |
 | `/fisi-sources` | `/fisi-sources doku.md` |
 | `/fisi-export` | `/fisi-export doku.md pdf` |
@@ -63,6 +66,7 @@ python3 scripts/check_doc.py doku.md --min-pages 15 --max-pages 25
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa nwa.csv
 scripts/export.sh doku.md pdf
+python3 scripts/gen_commands.py --check   # commands/ gegen modes/ prüfen
 ```
 
 ## Prüfskripte: Formate und Exit-Codes
@@ -81,10 +85,10 @@ Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. P
 
 ```
 SKILL.md                 Einstieg: Grundsätze, Ablauf, Modus-Tabelle
+modes/                   ein Ablauf je Modus, beginnt mit Zweck, Eingabe, Ladeliste
 references/              nur bei Bedarf geladen
-  modi.md                Ablauf aller neun Modi
   ihk-anforderungen.md   verifizierte IHK-Leipzig-/VO-Vorgaben mit Status und Quellen
-  antragspruefung-leipzig.md  Beanstandungskatalog der Leipziger Prüfer (Hinweis/Ablehnung), Puffer-Regel, Lehren aus Beispielanträgen
+  antragspruefung-leipzig.md  Beanstandungskatalog der Leipziger Prüfer (Hinweis/Ablehnung), Puffer-Regel
   dokumentarten.md       Struktur und Qualitätsregeln für die Arten A–D
   qualitaetspruefung.md  12-Kriterien-Rubrik, Schweregrade, Berichtsformat
   techcheck.md           Prüfregeln und typische Fachfehler
@@ -99,9 +103,9 @@ references/              nur bei Bedarf geladen
   checklisten.md         Antrag, Doku, Präsentation, Facharbeit, technische Doku
   export.md              Pandoc-Export
 templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)
-examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag)
-scripts/                 check_doc.py, check_antrag.py (gemeinsamer Lader _textload.py), check_pdf.py, wirtschaftlichkeit.py, export.sh
-commands/                Slash-Commands für die neun Modi
+examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag); antrag-lehren.md: verallgemeinerte Lehren aus zwei echten Anträgen
+scripts/                 check_doc.py, check_antrag.py (gemeinsamer Lader _textload.py), check_pdf.py, wirtschaftlichkeit.py, export.sh, gen_commands.py
+commands/                Slash-Commands für die zwölf Modi, erzeugt von `scripts/gen_commands.py`, nicht von Hand ändern
 research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
 evals/evals.json         Testszenarien mit Prüfkriterien (12), evals/trigger.json Trigger-Set
 tests/                   Testdokumente, Skript-Regressionstests, Testbericht
@@ -110,7 +114,7 @@ tests/                   Testdokumente, Skript-Regressionstests, Testbericht
 ## Bekannte Einschränkungen
 
 - **Antragsfelder:** Die Pflichtfelder des Leipziger Online-Antrags sind nicht verifiziert, weil das Portal eine Anmeldung verlangt. Die Feldreihenfolge ist aus der Prüfer-Checkliste (L-CL) und zwei Beispielanträgen erschlossen. Der Skill prüft den Mindestinhalt nach VO § 20 und den Beanstandungskatalog der Prüfer (Status P). Kopiere die Feldliste aus dem Portal in den Chat.
-- **Prüfer-Checkliste (L-CL):** Sie ist eine interne Arbeitshilfe ohne Datum und ausdrücklich keine strikte Vorgabe. Der Skill behandelt sie als Prüferpraxis (P), nicht als Verordnung. Die Beispielanträge (Sommer 2026) liegen bewusst nicht im Skill, weil sie persönliche Daten enthalten; nur die verallgemeinerten Lehren stehen in `antragspruefung-leipzig.md`.
+- **Prüfer-Checkliste (L-CL):** Sie ist eine interne Arbeitshilfe ohne Datum und ausdrücklich keine strikte Vorgabe. Der Skill behandelt sie als Prüferpraxis (P), nicht als Verordnung. Die Beispielanträge (Sommer 2026) liegen bewusst nicht im Skill, weil sie persönliche Daten enthalten; nur die verallgemeinerten Lehren stehen in `examples/antrag-lehren.md`.
 - **`check_antrag.py`:** Die Stichwortprüfung zeigt nur, ob ein Thema vorkommt, nicht, ob es gut behandelt ist. Erwartet Stunden als „(2 h)“, „– 12 Stunden“ oder als Tabellenspalte.
 - **Offene Leipziger Punkte:**
   - die Rechtsgrundlage der 30-Punkte-Hürde

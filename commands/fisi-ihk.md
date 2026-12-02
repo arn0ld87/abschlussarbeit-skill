@@ -1,8 +1,11 @@
 ---
-description: Projektantrag oder -dokumentation gegen verifizierte IHK-Anforderungen prüfen (Skill abschlussarbeit)
-argument-hint: [Datei oder Anliegen]
+description: Antrag oder Dokumentation gegen die verifizierten IHK-Vorgaben prüfen (Skill abschlussarbeit)
+argument-hint: "<antrag oder doku: .md, .docx, .odt, .pdf>"
 ---
 
-Nutze den Skill `abschlussarbeit` im Modus `/fisi-ihk`. Lies dazu SKILL.md und den Abschnitt `/fisi-ihk` in `references/modi.md`.
+<!-- Erzeugt von scripts/gen_commands.py aus modes/ihk.md. Nicht von Hand ändern. -->
+Nutze den Skill `abschlussarbeit` im Modus `/fisi-ihk`. Lies zuerst `SKILL.md` des Skills, dann `modes/ihk.md` (beide im Skill-Ordner, nicht im Arbeitsverzeichnis) und führe den Ablauf dort Schritt für Schritt aus.
 
-Anliegen/Datei: $ARGUMENTS
+Eingabe: $ARGUMENTS
+
+Ist die Eingabe leer: nach der Datei fragen und ob es Antrag oder Dokumentation ist. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.
