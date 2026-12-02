@@ -26,7 +26,7 @@ mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
 | DOCX/ODT als Prüfeingabe | Pandoc |
 | PDF als Prüfeingabe (nur mit Textebene) | `pdftotext` aus poppler (`brew install poppler`) |
 | DOCX- und HTML-Export | Pandoc |
-| PDF-Export | zusätzlich TeX Live mit LuaLaTeX und der Schrift Libertinus; liegt TeX nicht im `PATH`: `TEXBIN=/pfad/zum/bin` |
+| PDF-Export | zusätzlich Typst ab 0.14 (liegt es nicht im `PATH`: `TYPST=/pfad/zu/typst`); die Schrift Carlito liegt in `assets/fonts` bei; für das Einbinden von Antrag und Nachweisblatt sowie für `check_pdf.py` poppler (`pdfinfo`, `pdftotext`, `pdffonts`); für Mermaid-Diagramme `mmdc` |
 | Gerenderte Diagramme (optional) | mermaid-cli |
 
 ## Nutzung
@@ -100,7 +100,7 @@ references/              nur bei Bedarf geladen
   export.md              Pandoc-Export
 templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)
 examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag)
-scripts/                 check_doc.py, check_antrag.py (gemeinsamer Lader _textload.py), wirtschaftlichkeit.py, export.sh
+scripts/                 check_doc.py, check_antrag.py (gemeinsamer Lader _textload.py), check_pdf.py, wirtschaftlichkeit.py, export.sh
 commands/                Slash-Commands für die neun Modi
 research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
 evals/evals.json         Testszenarien mit Prüfkriterien (12), evals/trigger.json Trigger-Set

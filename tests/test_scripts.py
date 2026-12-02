@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Regressionstests für die Skripte. Aufruf: python3 tests/test_scripts.py"""
+import collections
 import json
+import os
+import re
 import subprocess
 import shutil
 import sys
@@ -10,6 +13,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIX = ROOT / "tests" / "fixtures"
+
+
+TYPST = os.environ.get("TYPST") or shutil.which("typst")
+PDF_WERKZEUGE = bool(shutil.which("pandoc") and shutil.which("pdftotext") and TYPST)
+PDF_SKIP = "pandoc, pdftotext oder typst fehlt"
+
+
+def export(quelle, fmt, ziel, **env):
+    """Ruft scripts/export.sh auf; TYPST und TOC=0 sind vorbelegt, env überschreibt (None entfernt)."""
+    e = {**os.environ, "TOC": "0"}
+    if TYPST:
+        e["TYPST"] = TYPST
+    for k, v in env.items():
+        if v is None:
+            e.pop(k, None)
+        else:
+            e[k] = v
+    return subprocess.run(["bash", str(ROOT / "scripts/export.sh"), str(quelle), fmt, str(ziel)],
+                          capture_output=True, text=True, env=e)
 
 
 def check(name):
@@ -241,13 +263,11 @@ class CheckAntrag(unittest.TestCase):
             code, r = antrag(fehler)
             self.assertEqual(code, 1)
 
-    @unittest.skipUnless(shutil.which("pandoc") and shutil.which("pdftotext") and shutil.which("lualatex"),
-                         "pandoc, pdftotext oder lualatex fehlt")
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf_eingabe(self):
         with tempfile.TemporaryDirectory() as d:
             pdf = Path(d) / "gut.pdf"
-            r = subprocess.run(["pandoc", str(FIX / "antrag-gut-liste.md"), "-o", str(pdf), "--pdf-engine=lualatex",
-                                "-V", "mainfont=Libertinus Serif"], capture_output=True, text=True)
+            r = export(FIX / "antrag-gut-liste.md", "pdf", pdf)
             if r.returncode != 0:
                 self.skipTest("PDF-Erzeugung nicht möglich: " + r.stderr[:120])
             code, res = antrag(pdf)
@@ -291,13 +311,11 @@ class CheckDocFormate(unittest.TestCase):
             self.assertTrue(r["quelle"]["konvertiert"])
             self.assertTrue(r["secrets"], "Klartext-Passwort auch nach DOCX-Konvertierung gefunden")
 
-    @unittest.skipUnless(shutil.which("pandoc") and shutil.which("pdftotext") and shutil.which("lualatex"),
-                         "pandoc, pdftotext oder lualatex fehlt")
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf(self):
         with tempfile.TemporaryDirectory() as d:
             pdf = Path(d) / "t.pdf"
-            r = subprocess.run(["pandoc", str(FIX / "techfehler-doku.md"), "-o", str(pdf), "--pdf-engine=lualatex",
-                                "-V", "mainfont=Libertinus Serif"], capture_output=True, text=True)
+            r = export(FIX / "techfehler-doku.md", "pdf", pdf)
             if r.returncode != 0:
                 self.skipTest("PDF-Erzeugung nicht möglich: " + r.stderr[:120])
             code, res = doc(pdf)
@@ -844,11 +862,220 @@ class Referenzen(unittest.TestCase):
         e = self.lies("references/export.md")
         self.assertNotIn("passend zu den Layoutvorgaben", e)
         self.assertNotIn("--lof", e)
-        self.assertIn("Was der Export nicht leistet", e)
+        for alt in ("LuaLaTeX", "LINESTRETCH", "TEXBIN", "pdfunite"):
+            self.assertNotIn(alt, e, "LaTeX-Weg ist entfallen")
+        self.assertIn("check_pdf.py", e)
         skript = self.lies("scripts/export.sh")
         import re
         for var in set(re.findall(r"`([A-Z_]{3,})(?:=[^`]*)?`", e)):
             self.assertIn(var, skript, f"export.md nennt {var}, das Skript kennt es nicht")
+
+
+def seitentext(pdf, seite):
+    return subprocess.run(["pdftotext", "-layout", "-f", str(seite), "-l", str(seite), str(pdf), "-"],
+                          capture_output=True, text=True).stdout
+
+
+def seiten(pdf):
+    out = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout
+    return int(re.search(r"^Pages:\s+(\d+)", out, re.M).group(1))
+
+
+def check_pdf(pdf, *extra):
+    p = subprocess.run([sys.executable, str(ROOT / "scripts/check_pdf.py"), str(pdf), "--json", *extra],
+                       capture_output=True, text=True)
+    return p.returncode, (json.loads(p.stdout) if p.stdout.strip() else {}), p
+
+
+def kategorien(r):
+    return {b["kategorie"] for b in r["befunde"]}
+
+
+class TypstExport(unittest.TestCase):
+    """export.sh (PDF über Typst) und check_pdf.py. Die Doku-Vorlage wird einmal exportiert
+    und von den Tests zu Deckblatt, Schrift, Seitenzählung und Wortbestand geteilt."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        d = Path(cls.tmp.name)
+        cls.md = d / "doku.md"
+        cls.pdf = d / "doku.pdf"
+        cls.r = None
+        if PDF_WERKZEUGE:
+            shutil.copy(ROOT / "templates/ihk-projektdokumentation.md", cls.md)
+            cls.r = export(cls.md, "pdf", cls.pdf, TOC=None)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_deckblatt_und_verzeichnis(self):
+        self.assertEqual(self.r.returncode, 0, self.r.stderr)
+        pdf = self.pdf
+        s1, s2, s3 = (seitentext(pdf, n) for n in (1, 2, 3))
+        for w in ["Projektthema", "Name, Vorname", "Prüflingsnummer", "Ausbildungsberuf",
+                  "Ausbildungsbetrieb", "Praktikumsbetrieb", "Projektzeitraum"]:
+            self.assertIn(w, s1)
+        self.assertNotIn("Inhaltsverzeichnis", s1)
+        self.assertIn("Inhaltsverzeichnis", s2)
+        # Kapitel 1 beginnt auf einer neuen Seite nach dem Verzeichnis (das Verzeichnis der
+        # Vorlage braucht zwei Seiten; wie viele es sind, ist nicht Gegenstand des Tests).
+        _, r, _ = check_pdf(pdf, "--quelle", str(self.md))
+        ab = r["textteil"]["ab"]
+        self.assertGreaterEqual(ab, 3)
+        kapitelseite = seitentext(pdf, ab)
+        self.assertIn("1.1 Projektumfeld", kapitelseite)
+        self.assertNotIn(". . .", kapitelseite, "auf der Kapitelseite steht kein Verzeichniseintrag mehr")
+        self.assertNotIn("1 Einleitung\n", "".join(z.strip() + "\n" for z in s2.splitlines() if ". ." not in z and "· ·" not in z),
+                         "Kapitel 1 steht nicht auf der Verzeichnisseite")
+        del s3
+        gesamt = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout
+        self.assertNotIn("1 1 Einleitung", gesamt)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_schrift_eingebettet_und_a4(self):
+        code, r, p = check_pdf(self.pdf)
+        self.assertTrue(r["a4"])
+        self.assertIn("Carlito", " ".join(r["schriften"]))
+        self.assertFalse(kategorien(r) & {"schrift", "format"}, r["befunde"])
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_eigene_seitenzaehlung(self):
+        code, r, p = check_pdf(self.pdf)
+        self.assertEqual(len(r["teile"]), 3)
+        for teil in r["teile"][1:]:
+            self.assertIn("Seite 1 von", seitentext(self.pdf, teil["ab"]))
+        self.assertNotIn("zaehlung", kategorien(r), r["befunde"])
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_wortbestand(self):
+        code, r, p = check_pdf(self.pdf, "--quelle", str(self.md))
+        self.assertEqual(r["woerter_fehlen"], {})
+        mit = Path(self.tmp.name) / "mit-zusatz.md"
+        text = self.md.read_text(encoding="utf-8")
+        mit.write_text(text + "\n\nZusatzprüfwort steht hier im Fließtext.\n", encoding="utf-8")
+        code, r, p = check_pdf(self.pdf, "--quelle", str(mit))
+        self.assertIn("wortbestand", kategorien(r))
+        self.assertIn("zusatzprüfwort", " ".join(r["woerter_fehlen"]).lower())
+        self.assertEqual(code, 0)
+        code, r, p = check_pdf(self.pdf, "--quelle", str(mit), "--strict")
+        self.assertEqual(code, 1)
+
+
+    def test_ohne_typst_exit_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d) / "a.md"
+            md.write_text("# Titel\n\nText.\n", encoding="utf-8")
+            pdf = Path(d) / "a.pdf"
+            r = export(md, "pdf", pdf, TYPST="/nicht/vorhanden/typst")
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("TYPST", r.stderr)
+            self.assertFalse(pdf.exists())
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_zeilenvorschub(self):
+        satz = "Der Server sichert die Daten jede Nacht auf ein getrenntes System und prüft danach die Sicherung. "
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d) / "z.md"
+            md.write_text("---\ntitle: Zeilenprobe\n---\n\n" + satz * 10 + "\n", encoding="utf-8")
+            pdf = Path(d) / "z.pdf"
+            r = export(md, "pdf", pdf)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            html = subprocess.run(["pdftotext", "-bbox-layout", str(pdf), "-"],
+                                  capture_output=True, text=True).stdout
+            ys = [float(m) for m in re.findall(r'<line [^>]*yMin="([0-9.]+)"', html)]
+            abstaende = collections.Counter(round(b - a, 2) for a, b in zip(ys, ys[1:]) if b > a)
+            haeufigster = abstaende.most_common(1)[0][0]
+            self.assertAlmostEqual(haeufigster, 20.14, delta=0.25, msg=str(abstaende.most_common(5)))
+
+    @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP + " (oder pdfinfo)")
+    def test_antrag_einbinden(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            antrag_md = d / "antrag.md"
+            shutil.copy(FIX / "antrag-gut-liste.md", antrag_md)
+            antrag_pdf = d / "antrag.pdf"
+            r = export(antrag_md, "pdf", antrag_pdf)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            n = seiten(antrag_pdf)
+            md = d / "doku.md"
+            shutil.copy(ROOT / "templates/ihk-projektdokumentation.md", md)
+            ohne, mit = d / "ohne.pdf", d / "mit.pdf"
+            self.assertEqual(export(md, "pdf", ohne).returncode, 0)
+            r = export(md, "pdf", mit, ANTRAG_PDF=str(antrag_pdf))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(seiten(mit), seiten(ohne) + n)
+            fehl = d / "fehl.pdf"
+            r = export(md, "pdf", fehl, ANTRAG_PDF="/gibt/es/nicht.pdf")
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertFalse(fehl.exists())
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_mermaid_mit_und_ohne_mmdc(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            md = d / "m.md"
+            md.write_text("# Diagramm\n\nVorher.\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nNachher.\n",
+                          encoding="utf-8")
+            stub = d / "mmdc-stub"
+            stub.write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "-o" ]; then out="$2"; fi\n  shift\ndone\n'
+                            'printf \'%s\' \'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80" '
+                            'viewBox="0 0 200 80"><rect width="200" height="80" fill="white" stroke="black"/></svg>\' '
+                            '> "$out"\n', encoding="utf-8")
+            stub.chmod(0o755)
+            mit = d / "mit.pdf"
+            r = export(md, "pdf", mit, MMDC=str(stub))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("bleiben als Code", r.stderr)
+            text = subprocess.run(["pdftotext", str(mit), "-"], capture_output=True, text=True).stdout
+            self.assertNotIn("flowchart", text)
+            # ohne mmdc: PATH nur aus Verweisen auf die nötigen Werkzeuge
+            bin_ = d / "bin"
+            bin_.mkdir()
+            for name in ["pandoc", "pdfinfo", "awk", "grep", "mktemp", "dirname", "basename", "rm", "cat", "sed",
+                         "tr", "cp", "mv", "ls", "head", "tail", "wc", "sort", "date", "bash", "sh", "env", "cut",
+                         "uname", "mkdir", "printf", "pwd"]:
+                pfad = shutil.which(name)
+                if pfad and not (bin_ / name).exists():
+                    (bin_ / name).symlink_to(pfad)
+            ohne = d / "ohne.pdf"
+            r = export(md, "pdf", ohne, MMDC=None, PATH=str(bin_))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("mmdc fehlt", r.stderr)
+            text = subprocess.run(["pdftotext", str(ohne), "-"], capture_output=True, text=True).stdout
+            self.assertIn("flowchart", text)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_check_pdf_exit_2_und_groesse(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            p = subprocess.run([sys.executable, str(ROOT / "scripts/check_pdf.py"), "/gibt/es/nicht.pdf"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2)
+            text = d / "text.pdf"
+            text.write_text("Das ist keine PDF.\n", encoding="utf-8")
+            p = subprocess.run([sys.executable, str(ROOT / "scripts/check_pdf.py"), str(text)],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2)
+            md = d / "a.md"
+            shutil.copy(FIX / "antrag-gut-liste.md", md)
+            pdf = d / "a.pdf"
+            self.assertEqual(export(md, "pdf", pdf).returncode, 0)
+            code, r, p = check_pdf(pdf, "--max-mb", "0.0001", "--strict")
+            self.assertEqual(code, 1)
+            self.assertIn("groesse", kategorien(r))
+
+    def test_vorhandene_ausgabe_bleibt(self):
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d) / "a.md"
+            md.write_text("# Titel\n\nText.\n", encoding="utf-8")
+            pdf = Path(d) / "a.pdf"
+            pdf.write_bytes(b"alt")
+            r = export(md, "pdf", pdf, FORCE=None)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertEqual(pdf.read_bytes(), b"alt")
 
 
 if __name__ == "__main__":

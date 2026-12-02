@@ -1,45 +1,67 @@
 #!/usr/bin/env bash
-# Export einer Markdown-Arbeit nach DOCX, PDF oder HTML mit Pandoc.
-# Aufruf: export.sh <datei.md> <docx|pdf|html> [ausgabedatei]
+# Export einer Markdown-Arbeit nach PDF (Pandoc → Typst), DOCX oder HTML.
+# Aufruf: export.sh <datei.md> <pdf|docx|html> [ausgabedatei]
+# Gestaltung des PDF: assets/fisi.typ (Regeln in references/gestaltung.md).
 # Optionen per Umgebungsvariable:
-#   REFERENCE_DOCX=vorlage.docx   Word-Formatvorlage (Schule/Betrieb)
-#   FONT="TeX Gyre Heros"  FONTSIZE=11pt  MARGIN=2.5cm  LINESTRETCH=1.2   (PDF)
-#     LINESTRETCH 1.2 in LaTeX entspricht etwa Word „1,5-zeilig“; 1.5 wäre fast doppelt.
-#   DOCUMENTCLASS=scrartcl        (Standard; scrreprt erzwingt Seitenumbruch je Kapitel)
-#   MAXIMGHEIGHT=0.45             maximale Bildhöhe als Anteil der Satzspiegelhöhe (PDF)
-#   PDF_ENGINE=lualatex|xelatex   (Standard: lualatex)
+#   TYPST=/pfad/zu/typst          Typst-Programm, falls nicht im PATH (PDF)
+#   FONT="Carlito"  FONTSIZE=11pt  MARGIN=25mm                    (PDF)
+#   ZEILENVORSCHUB=20.14pt        Zeilenabstand im Fließtext; 20.14pt = 1,5-zeilig nach
+#                                 Word-Maß bei Carlito 11 pt
+#   TABELLENZEILE=13.43pt         Zeilenabstand in Tabellen (einzeilig)
+#   MAXIMGHEIGHT=0.45             größte Bildhöhe als Anteil der Satzspiegelhöhe (PDF)
+#   FONTPATH=/ordner              weiterer Schriftordner neben assets/fonts
+#   DECKBLATT=0|1                 Deckblatt aus dem Front-Matter; Standard: an, sobald das
+#                                 Front-Matter „pruefnummer:“ enthält
+#   TOC=0                         kein Inhaltsverzeichnis
 #   LOF=1 LOT=1                   Abbildungs-/Tabellenverzeichnis im PDF
+#   ANTRAG_PDF=antrag.pdf         genehmigter Projektantrag, wird nach dem Inhaltsverzeichnis
+#   NACHWEIS_PDF=nachweis.pdf     eingebunden; ebenso das Nachweisblatt (braucht pdfinfo)
+#   KURZTITEL="…" FUSSTEXT="…"    Kopfzeile links / Fußzeile links
+#   MMDC=/pfad/zu/mmdc            mermaid-cli für ```mermaid-Blöcke
+#   REFERENCE_DOCX=vorlage.docx   Word-Formatvorlage (Schule/Betrieb)
 #   NUMBER_SECTIONS=1             Pandoc nummeriert die Überschriften (nur wenn das Markdown
 #                                 selbst keine Nummern trägt; die Vorlagen tragen sie)
-#   TEXBIN=/pfad/zu/texlive/bin   Verzeichnis mit lualatex/xelatex, falls nicht im PATH
 #   FORCE=1                       vorhandene Ausgabedatei ersetzen
+# Exit 0 = Datei geschrieben, 2 = nichts geschrieben (Eingabe oder Werkzeug fehlt), 1 = Satzfehler.
 set -euo pipefail
 
 # Schalter gelten nur bei 1/true/yes/ja/on; FORCE=0 ist „aus“.
 an() { [[ "${1:-}" =~ ^(1|true|yes|ja|on)$ ]]; }
+aus() { [[ "${1:-}" =~ ^(0|false|no|nein|off)$ ]]; }
+ende() { echo "$1" >&2; exit 2; }
+absolut() { (cd "$(dirname "$1")" && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")"); }
 
 in="${1:?Eingabedatei fehlt}"
-fmt="${2:?Format fehlt (docx|pdf|html)}"
+fmt="${2:?Format fehlt (pdf|docx|html)}"
 out="${3:-${in%.*}.$fmt}"
+skill="$(cd "$(dirname "$0")/.." && pwd -P)"
 
-[[ -f "$in" ]] || { echo "Eingabedatei nicht gefunden: $in" >&2; exit 2; }
-[[ "$in" -ef "$out" ]] && { echo "Ziel und Quelle sind dieselbe Datei ($in) – nichts geschrieben." >&2; exit 2; }
-[[ -e "$out" ]] && ! an "${FORCE:-}" && { echo "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen." >&2; exit 2; }
-[[ -n "${TEXBIN:-}" ]] && PATH="$TEXBIN:$PATH"
-command -v pandoc >/dev/null || { echo "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)." >&2; exit 2; }
+[[ -f "$in" ]] || ende "Eingabedatei nicht gefunden: $in"
+[[ "$in" -ef "$out" ]] && ende "Ziel und Quelle sind dieselbe Datei ($in) – nichts geschrieben."
+[[ -e "$out" ]] && ! an "${FORCE:-}" && ende "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen."
+case "$fmt" in pdf|docx|html) ;; *) ende "Unbekanntes Format: $fmt (pdf|docx|html)" ;; esac
+command -v pandoc >/dev/null || ende "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)."
+
+tmp="$(mktemp -d -t fisi-export.XXXXXX)"
+typ=""
+trap 'rm -rf "$tmp"; [[ -n "$typ" ]] && rm -f "$typ"' EXIT
 
 common=(--from=markdown+pipe_tables+grid_tables+yaml_metadata_block+implicit_figures
-        --toc --toc-depth=3 --metadata=lang:de-DE
-        --resource-path="$(dirname "$in")")
+        --metadata=lang:de-DE --resource-path="$(dirname "$in")")
+aus "${TOC:-}" || common+=(--toc --toc-depth=3)
 # Die Vorlagen und check_doc.py arbeiten mit Nummern im Markdown („# 1 Einleitung“).
 # Pandoc nummeriert deshalb nur auf ausdrücklichen Wunsch, sonst stünde „1 1 Einleitung“ im Ergebnis.
 an "${NUMBER_SECTIONS:-}" && common+=(--number-sections)
 
+# Mermaid-Diagramme vorab rendern und als Bild einbinden (PDF und HTML: SVG, DOCX: PNG).
 if grep -q '^```mermaid' "$in"; then
-  if command -v mermaid-filter >/dev/null; then
-    common+=(--filter=mermaid-filter)
+  mmdc="${MMDC:-$(command -v mmdc || true)}"
+  if [[ -n "$mmdc" ]] && command -v "$mmdc" >/dev/null; then
+    export MERMAID_DIR="$tmp" MMDC="$mmdc"
+    if [[ "$fmt" == docx ]]; then export MERMAID_FORMAT=png; else export MERMAID_FORMAT=svg; fi
+    common+=(--lua-filter="$skill/assets/mermaid.lua")
   else
-    echo "Hinweis: Mermaid-Blöcke gefunden, aber mermaid-filter fehlt (npm install -g mermaid-filter) – Diagramme bleiben als Code. Alternativ vorher als Bild rendern und einbinden." >&2
+    echo "Hinweis: Mermaid-Blöcke gefunden, aber mmdc fehlt (npm install -g @mermaid-js/mermaid-cli oder MMDC=/pfad/zu/mmdc) – Diagramme bleiben als Code stehen. Alternativ vorher als Bild rendern und einbinden." >&2
   fi
 fi
 
@@ -48,38 +70,58 @@ case "$fmt" in
     args=("${common[@]}")
     [[ -n "${REFERENCE_DOCX:-}" ]] && args+=(--reference-doc="$REFERENCE_DOCX")
     pandoc "$in" "${args[@]}" -o "$out"
-    echo "DOCX erstellt: $out (Inhaltsverzeichnis in Word mit F9 aktualisieren)"
+    echo "DOCX erstellt: $out (Inhaltsverzeichnis in Word mit F9 aktualisieren; Gestaltung nur mit REFERENCE_DOCX)"
     ;;
   pdf)
-    engine="${PDF_ENGINE:-lualatex}"
-    command -v "$engine" >/dev/null || { echo "$engine nicht gefunden – TeX Live installieren, TEXBIN=/pfad/zum/bin setzen oder PDF über DOCX erzeugen." >&2; exit 2; }
+    typst="${TYPST:-typst}"
+    command -v "$typst" >/dev/null || ende "typst nicht gefunden – installieren (https://typst.app, z. B. brew install typst) oder TYPST=/pfad/zu/typst setzen. Nichts geschrieben."
     maxh="${MAXIMGHEIGHT:-0.45}"
-    [[ "$maxh" =~ ^(0?\.[0-9]+|1(\.0+)?)$ ]] || { echo "MAXIMGHEIGHT muss zwischen 0 und 1 liegen (z. B. 0.45)." >&2; exit 2; }
-    hdr="$(mktemp -t export-header.XXXXXX)"
-    trap 'rm -f "$hdr"' EXIT
-    # Pandoc-Vorlage begrenzt Bilder sonst nur auf die volle Seitenhöhe → „Float too large“.
-    # Pandoc ≥ 3 skaliert über \pandocbounded, Pandoc 2.x über \maxheight – beide überschreiben.
-    printf '%s\n' '\makeatletter' \
-      "\\def\\maxheight{\\ifdim\\Gin@nat@height>${maxh}\\textheight ${maxh}\\textheight\\else\\Gin@nat@height\\fi}" \
-      '\@ifundefined{pandocbounded}{}{%' \
-      '\renewcommand*\pandocbounded[1]{%' \
-      '  \sbox\pandoc@box{#1}%' \
-      "  \\Gscale@div\\@tempa{${maxh}\\textheight}{\\dimexpr\\ht\\pandoc@box+\\dp\\pandoc@box\\relax}%" \
-      '  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%' \
-      '  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi' \
-      '  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}\else\usebox{\pandoc@box}\fi}}' \
-      '\makeatother' > "$hdr"
-    args=("${common[@]}" --pdf-engine="$engine" --include-in-header="$hdr"
-          -V documentclass="${DOCUMENTCLASS:-scrartcl}" -V classoption=oneside
-          -V geometry:margin="${MARGIN:-2.5cm}" -V fontsize="${FONTSIZE:-11pt}"
-          -V linestretch="${LINESTRETCH:-1.2}" -V pagestyle=headings
-          -V colorlinks=true -V linkcolor=black -V toccolor=black -V urlcolor=blue)
-    # Libertinus Serif (TeX Live) enthält auch ≤, ≠, →; Latin Modern nicht
-    args+=(-V mainfont="${FONT:-Libertinus Serif}")
+    [[ "$maxh" =~ ^(0?\.[0-9]+|1(\.0+)?)$ ]] || ende "MAXIMGHEIGHT muss zwischen 0 und 1 liegen (z. B. 0.45)."
+    for wert in "${FONTSIZE:-11pt}" "${ZEILENVORSCHUB:-20.14pt}" "${TABELLENZEILE:-13.43pt}" "${MARGIN:-25mm}"; do
+      [[ "$wert" =~ ^[0-9]+(\.[0-9]+)?(pt|mm|cm)$ ]] || ende "Maßangabe nicht lesbar: $wert (erwartet z. B. 11pt, 25mm, 2.5cm)."
+    done
+
+    args=("${common[@]}" --to=typst --template="$skill/assets/pandoc-fisi.typ" --wrap=none
+          -V mainfont="${FONT:-Carlito}" -V fontsize="${FONTSIZE:-11pt}" -V rand="${MARGIN:-25mm}"
+          -V zeilenvorschub="${ZEILENVORSCHUB:-20.14pt}" -V tabellenzeile="${TABELLENZEILE:-13.43pt}"
+          -V bildhoehe="$(awk -v h="$maxh" 'BEGIN { printf "%g%%", h * 100 }')")
     an "${LOF:-}" && args+=(-V lof=true)
     an "${LOT:-}" && args+=(-V lot=true)
-    pandoc "$in" "${args[@]}" -o "$out"
-    echo "PDF erstellt: $out"
+    [[ -n "${KURZTITEL:-}" ]] && args+=(-M kurztitel="$KURZTITEL")
+    [[ -n "${FUSSTEXT:-}" ]] && args+=(-M fusstext="$FUSSTEXT")
+    # Deckblatt: ausdrücklich über DECKBLATT, sonst sobald das Front-Matter eine Prüflingsnummer führt.
+    if an "${DECKBLATT:-}" || { ! aus "${DECKBLATT:-}" && grep -q '^pruefnummer:' "$in"; }; then
+      args+=(-V deckblatt=true)
+    fi
+
+    # Antrag und Nachweisblatt als PDF-Seiten einbinden.
+    meta="$tmp/einbinden.yaml"
+    echo "einbinden:" > "$meta"
+    teile=0
+    for datei in "${ANTRAG_PDF:-}" "${NACHWEIS_PDF:-}"; do
+      [[ -z "$datei" ]] && continue
+      [[ -f "$datei" ]] || ende "Einzubindende PDF nicht gefunden: $datei"
+      command -v pdfinfo >/dev/null || ende "pdfinfo (poppler) fehlt – wird gebraucht, um die Seitenzahl von $datei zu lesen. Nichts geschrieben."
+      seiten="$(pdfinfo "$datei" 2>/dev/null | awk '/^Pages:/ { print $2 }')"
+      [[ "$seiten" =~ ^[0-9]+$ ]] || ende "Seitenzahl von $datei nicht lesbar (keine gültige PDF?). Nichts geschrieben."
+      printf '  - pfad: "%s"\n    seiten: %s\n' "$(absolut "$datei")" "$seiten" >> "$meta"
+      teile=$((teile + 1))
+    done
+    [[ "$teile" -gt 0 ]] && args+=(--metadata-file="$meta")
+
+    # Die Typst-Quelle liegt neben der Markdown-Datei, damit relative Bildpfade stimmen.
+    typ="$(dirname "$in")/.fisi-export-$$.typ"
+    pandoc "$in" "${args[@]}" -o "$typ" || { echo "Pandoc konnte die Typst-Quelle nicht erzeugen." >&2; exit 1; }
+    fonts=(--font-path "$skill/assets/fonts")
+    [[ -n "${FONTPATH:-}" ]] && fonts+=(--font-path "$FONTPATH")
+    if ! "$typst" compile --root / "${fonts[@]}" "$typ" "$tmp/out.pdf" 2> "$tmp/typst.log"; then
+      echo "Typst-Lauf fehlgeschlagen:" >&2
+      head -40 "$tmp/typst.log" >&2
+      exit 1
+    fi
+    grep -i 'warning' -A4 "$tmp/typst.log" | head -20 >&2 || true
+    mv "$tmp/out.pdf" "$out"
+    echo "PDF erstellt: $out (prüfen mit: python3 scripts/check_pdf.py \"$out\" --quelle \"$in\")"
     ;;
   html)
     pandoc "$in" "${common[@]}" --standalone --embed-resources \
@@ -87,5 +129,4 @@ case "$fmt" in
     || pandoc "$in" "${common[@]}" --standalone -o "$out"
     echo "HTML erstellt: $out"
     ;;
-  *) echo "Unbekanntes Format: $fmt (docx|pdf|html)" >&2; exit 2 ;;
 esac

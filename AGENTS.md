@@ -9,13 +9,14 @@ Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Lei
 ## Befehle
 
 ```bash
-python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest)
+python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest); die Typst-Tests brauchen TYPST=<pfad> oder typst im PATH, sonst werden sie übersprungen
 python3 tests/test_scripts.py CheckDoc.test_formmaengel # einzelner Test (Klasse.Methode)
 python3 scripts/check_antrag.py <antrag> [--max-stunden N] [--strict] [--json]
 python3 scripts/check_doc.py <doku> [--min-pages N] [--max-pages N] [--strict] [--json]
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa examples/beispiel1-nwa.csv
-scripts/export.sh <datei.md> docx|pdf|html              # braucht pandoc; PDF über PDF_ENGINE=lualatex|xelatex, TEXBIN=<bin-Ordner>, FORCE=1 ersetzt Ausgabe
+scripts/export.sh <datei.md> pdf|docx|html              # braucht pandoc; PDF über Typst (TYPST=<pfad>, ANTRAG_PDF/NACHWEIS_PDF binden PDFs ein), FORCE=1 ersetzt Ausgabe
+python3 scripts/check_pdf.py <datei.pdf> [--quelle datei.md] [--max-mb N] [--strict] [--json]
 scripts/dist.sh                                         # Upload-Paket ../abschlussarbeit.zip (ohne Laufarchiv, Caches, Git)
 ```
 
@@ -26,7 +27,7 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 - `SKILL.md` ist der Einstieg (Frontmatter mit `name`/`description` steuert das Triggern). Sie verweist auf `references/*.md`, die je Modus nur bei Bedarf geladen werden; welche Referenz zu welchem Modus gehört, steht in der Modus-Tabelle in `SKILL.md` und im Detail in `references/modi.md`. Wer eine Referenz umbenennt oder hinzufügt, muss beide Tabellen nachziehen.
 - `commands/fisi-*.md` sind dünne Slash-Command-Wrapper, die nur den jeweiligen Modus des Skills aufrufen.
 - `references/ihk-anforderungen.md` ist die einzige Quelle für IHK-Zahlen und -Fristen, jeweils mit Status V / V (soll) / P / E / A / NV. `references/antragspruefung-leipzig.md` enthält den Leipziger Beanstandungskatalog (P-A/P-H). Rohquellen dazu liegen in `research/`; neue Vorgaben kommen nur mit Fundstelle und Status hinein.
-- `scripts/`: `check_antrag.py` und `check_doc.py` teilen sich den Lader `_textload.py` (Formatkonvertierung). **Exit-Code-Vertrag** (in den Tests festgeschrieben): 0 = keine Befunde der geprüften Art, nie „bestanden“; 1 = Befund (bei `check_doc.py` nur mit `--strict`); 2 = nichts geprüft (Datei fehlt, Format oder Konverter fehlt, PDF ohne Textebene). `--json` liefert `exit_code`, `profil`, `quelle` und Befunde mit `kategorie`.
+- `scripts/`: `check_antrag.py` und `check_doc.py` teilen sich den Lader `_textload.py` (Formatkonvertierung). **Exit-Code-Vertrag** (in den Tests festgeschrieben): 0 = keine Befunde der geprüften Art, nie „bestanden“; 1 = Befund (bei `check_doc.py` nur mit `--strict`); 2 = nichts geprüft (Datei fehlt, Format oder Konverter fehlt, PDF ohne Textebene). `--json` liefert `exit_code`, `profil`, `quelle` und Befunde mit `kategorie`. `export.sh` setzt PDF über `assets/pandoc-fisi.typ` und `assets/fisi.typ` (Gestaltung, Regeln in `references/gestaltung.md`); `check_pdf.py` folgt demselben Exit-Code-Vertrag.
 - `templates/` (ausfüllbare Vorlagen) und `examples/` (vier ausdrücklich **fiktive** Lernbeispiele) dienen als Muster; `tests/test_scripts.py` prüft, dass die Beispiele keine Summenfehler oder Geheimnisse enthalten.
 - `evals/evals.json` (Szenarien mit Prüfkriterien) und `evals/trigger.json` (Trigger-Set). Die Ergebnisse der Läufe liegen in `tests/runs/<szenario>/`, die Auswertung in `tests/TESTBERICHT.md`.
 

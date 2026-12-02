@@ -61,7 +61,7 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 | `/fisi-redteam` | Besonders kritischer Prüfer | `qualitaetspruefung.md`, `techcheck.md`; bei Prüfungsleistungen `integritaet.md` |
 | `/fisi-fachgespraech` | Fachgespräch simulieren, Antworten bewerten | `fachgespraech.md` |
 | `/fisi-sources` | Quellen, Zitate, Aktualität | `quellen.md` |
-| `/fisi-export` | Markdown/DOCX/PDF/HTML erzeugen | `export.md`; bei Prüfungsleistungen `integritaet.md` |
+| `/fisi-export` | Markdown/DOCX/PDF/HTML erzeugen, Abgabe-PDF prüfen | `export.md`; für PDF `gestaltung.md`; bei Prüfungsleistungen `integritaet.md` |
 
 ## Skripte – wann welches
 
@@ -70,7 +70,8 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 | Projektantrag prüfen (Stundensummen, Rahmen, Puffer, Themenabdeckung, Präsentationsmittel) | `python3 scripts/check_antrag.py <datei> [--max-stunden N] [--strict]` | `.md`, `.txt`, `.docx`, `.odt`, `.pdf` |
 | Doku/Entwurf prüfen (Platzhalter, Floskeln, Nummerierung, Beschriftungen, Summenzeilen, Umfang, Geheimnisse) | `python3 scripts/check_doc.py <datei> [--max-pages N] [--strict]` | wie oben |
 | Nutzwertanalyse, Kosten, Amortisation nachrechnen | `python3 scripts/wirtschaftlichkeit.py …` | CSV bzw. Argumente |
-| Export | `scripts/export.sh <datei.md> docx\|pdf\|html` | `.md` |
+| Export | `scripts/export.sh <datei.md> pdf\|docx\|html` | `.md` |
+| PDF prüfen | `python3 scripts/check_pdf.py <datei.pdf> --quelle <datei.md>` | `.pdf` |
 
 Regeln für die Skripte:
 - Nur aufrufen, wenn eine Datei vorliegt. Bei Antrag `check_antrag.py`, bei allen anderen Texten `check_doc.py`, bei Nutzwert-/Kostenrechnungen zusätzlich `wirtschaftlichkeit.py` (die beiden Prüfskripte rechnen keine gewichteten Summen).
@@ -105,4 +106,4 @@ Themen: Linux/Windows Server, AD, DNS/DHCP, GPO, Netzwerk (TCP/IP, IPv4/IPv6, Su
 - `references/` – Regeln und Wissen, nur bei Bedarf laden (Tabelle oben)
 - `templates/` – ausfüllbare Vorlagen; Übersicht in `templates/README.md`
 - `examples/` – vier **fiktive** Lernbeispiele (als solche gekennzeichnet; Nr. 4 ist ein Projektantrag); nur als Muster für Aufbau und Tiefe, nie als Inhalt übernehmen
-- `scripts/` – `check_antrag.py`, `check_doc.py` (gemeinsamer Lader `_textload.py`), `wirtschaftlichkeit.py`, `export.sh`
+- `scripts/` – `check_antrag.py`, `check_doc.py` (gemeinsamer Lader `_textload.py`), `wirtschaftlichkeit.py`, `export.sh`, `check_pdf.py`

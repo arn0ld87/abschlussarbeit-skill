@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 – 2026-12-02
+Anlass: Welle 3 des Umsetzungsplans. Der PDF-Export erfüllte die Formvorgaben nicht (Zeilenabstand zu eng, kein Deckblatt, Inhaltsverzeichnis nicht auf eigenem Blatt, Teile nur von Hand zusammenfügbar). Der Satz läuft jetzt über Typst, Gestaltung nach dem eingereichten Projektantrag.
+- `export.sh`: PDF über Pandoc → Typst (`assets/pandoc-fisi.typ`, `assets/fisi.typ`). LaTeX entfällt samt `PDF_ENGINE`, `TEXBIN`, `LINESTRETCH`, `DOCUMENTCLASS`. Neu: `TYPST`, `ZEILENVORSCHUB`, `TABELLENZEILE`, `FONTPATH`, `DECKBLATT`, `TOC`, `ANTRAG_PDF`, `NACHWEIS_PDF`, `KURZTITEL`, `FUSSTEXT`, `MMDC`. Ohne Typst Exit 2.
+- Gestaltung: Carlito 11 pt (liegt mit OFL-Lizenz in `assets/fonts`), Zeilenvorschub 20,14 pt (am Testdokument 20,1 pt gemessen, wie im Antrag), schwarze Überschriften, Tabellen nur mit waagerechten Linien, Kopfzeile mit Kurztitel und Name, Fußzeile mit „Seite x von y“.
+- Deckblatt als Seite 1 aus dem Front-Matter (sechs Angaben), Inhaltsverzeichnis auf eigener Seite, Kapitel 1 auf neuer Seite.
+- Abgabe-PDF in einem Lauf: Antrag und Nachweisblatt als eingebundene PDF-Seiten; Kunden- und Administratordokumentation mit eigener Seitenzählung ab 1 und eigener Summe.
+- Neu: `scripts/check_pdf.py` (Seiten je Teil, Format, Dateigröße, eingebettete Schriften, Wortbestand gegen die Quelle, Umfang des Textteils; Exit-Code-Vertrag wie die anderen Prüfskripte; Grenzwerte nur als Argument).
+- Mermaid: Blöcke werden vorab mit `mmdc` gerendert und als Bild eingebunden (`assets/mermaid.lua`); ohne `mmdc` bleibt der Block als Code stehen und das Skript meldet es. `mermaid-filter` wird nicht mehr gebraucht. Mit echtem `mmdc` nicht ausgeführt (auf dem Entwicklungsrechner nicht installiert), nur mit einem Platzhalterprogramm getestet.
+- Neu: `references/gestaltung.md` (jede Regel mit Umsetzung und Prüfung am PDF), `templates/deckblatt.md`. `export.md` und `/fisi-export` beschreiben den neuen Weg.
+- DOCX bleibt ohne Gestaltung (nur mit `REFERENCE_DOCX`); eine eigene `reference.docx` gibt es nicht. Entscheidung offen.
+- Das Paket wächst durch die Schrift auf 1,4 MB (Ziel aus dem Plan: unter 0,5 MB); Entscheidung offen, ob die Schrift im Paket bleibt.
+- Noch nicht durch Evals belegt (S12 Export steht aus).
+
 ## 1.3.1 – 2026-12-02
 Anlass: Welle 2 des Umsetzungsplans. Die Referenzen widersprachen sich an sieben Stellen und lagen hinter den Merkblättern zurück. VO § 20, MB 04-149, MB 04-111, MB 04-21 und MB 04-122 am 02.12.2026 neu abgerufen.
 - `ihk-anforderungen.md`: Deckblatt nennt „Ausbildungsbetrieb und Praktikumsbetrieb“ (§8a ohne den NV-Vermerk dazu); Anlagen mit Verzeichnis, fortlaufender Nummer und Querverweis, Status V statt V (soll), weil das Merkblatt „darf maximal“ sagt; Inhalt des Textteils mit Meilensteinen; Verweise auch im Ausdruck nachvollziehbar; 10-Seiten-Regel der Kunden- und Administratordokumentation als V (soll); Präsentationsdauer aus der Verordnung als V (soll); „nicht erbracht“ (L-149) und „0 Punkte“ (L-111) je mit richtiger Fundstelle; die sechs Nachweisziele aus VO § 20 Abs. 2; L-KI mit richtigem Titel. Quellentabelle und offene Punkte liegen jetzt in `research/quellen.md`.
