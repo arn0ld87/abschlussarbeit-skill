@@ -8,7 +8,8 @@ Anlass: Audit vom 02.12.2026 (`../SKILL-AUDIT.md`), Wellen 0 und 1 des Umsetzung
 - `wirtschaftlichkeit.py`: `1.890` ist 1.890 € (vorher 1,89 €); Gewichte mit Prozentzeichen; fehlende Zelle, fehlende Datei und unlesbare Zahl enden mit Meldung und Exit 2 statt Traceback; `nwa --skala` mit Warnung bei Punkten außerhalb der Skala.
 - `check_doc.py`: Geheimnisprüfung bewertet den Wert statt der Zeile (ein `<` in der Zeile verdeckte vorher ein Kennwort); `--min-pages`; „Hilfsmittel“, „Kundendokumentation“, „Administratordokumentation“ gelten als zulässig unnummeriert.
 - Neu: `scripts/dist.sh` baut das Upload-Paket ohne Laufarchiv, Caches und Git-Daten. `AGENTS.md` ist die einzige Pflegeanleitung, `CLAUDE.md` verweist darauf. Probelauf `bfwtest/` und Altlasten liegen nicht mehr im Skill-Ordner.
-- Tests: 46 statt 30 (Klasse `AuditBefunde`), jeder vor der Korrektur rot.
+- Nach dem Redteam vom selben Tag drei Rückschritte dieser Version behoben: `Passwort: $Sommer2026!` gilt wieder als Fund (nur `$VARIABLE`, `${…}`, `$(…)`, `{{ … }}` sind Verweise); Zeitplantabellen, deren Phasenzeile schon die erste Aufgabe nennt, werden wieder richtig summiert; die Verneinung bei Präsentationsmitteln gilt nur noch für das Gerät, auf das sie sich bezieht („ohne Beamer und mit Smartphone“ ist ein Befund, „kein Smartphone, Handy oder Tablet“ keiner). „Internetzugang“ wird jetzt wie „Internet“ behandelt.
+- Tests: 49 statt 30 (Klasse `AuditBefunde`), jeder vor der Korrektur rot; drei davon prüfen Gegenfälle in beide Richtungen.
 
 ## 1.2.0 – 2026-11-12
 - Prüfskripte: gemeinsamer Lader `scripts/_textload.py`; `check_antrag.py` und `check_doc.py` lesen jetzt `.md`, `.txt`, `.docx`, `.odt`, `.rtf`, `.html` und `.pdf` (mit Textebene). Klare Fehler mit Exit 2 (Datei fehlt, kein UTF-8, Format nicht unterstützt, Konverter fehlt, PDF ohne Textebene, beschädigte Datei), Konvertierungswarnung bei DOCX/PDF.

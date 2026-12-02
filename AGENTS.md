@@ -38,6 +38,6 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 
 ## Nicht Teil des Skills
 
-- Der Skill-Ordner enthält keine Projekte. Probeläufe und Arbeitsmaterial des Nutzers liegen daneben, zum Beispiel `../Projekt/bfwtest/` (IHK-Projekt „Monitoring BFW-Labor“ mit eigener `HANDOFF.md` und `projektakte.md`).
+- Der Skill-Ordner enthält keine Projekte. Probeläufe und Arbeitsmaterial des Nutzers liegen außerhalb, in einem eigenen Projektordner neben dem Skill.
 - Das Paket entsteht nur über `scripts/dist.sh`, nie über ein von Hand getipptes `zip`.
 - Arbeitsbranch statt `main`: `~/.claude/skills/abschlussarbeit` zeigt auf dieses Verzeichnis, der ausgecheckte Stand ist also sofort in allen Sitzungen wirksam.

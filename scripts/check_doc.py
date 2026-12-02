@@ -77,7 +77,11 @@ SECRET_PATTERNS = [
 def ist_verweis(wert: str) -> bool:
     """True, wenn der Wert ein Platzhalter oder eine Schwärzung ist und kein Geheimnis."""
     w = wert.lstrip("`\"'„“*_")
-    return w.startswith(("[[", "<", "{", "$")) or "***" in wert or set(w.strip("`\"'“”.,;")) <= set("xX*•·…-")
+    if w.startswith(("[[", "<", "{{", "${", "$(")) or "***" in wert:
+        return True
+    kern = w.strip("`\"'“”.,;")
+    # $DB_PASSWORD ist eine Variable, $Sommer2026! ein Kennwort, das mit $ beginnt.
+    return bool(re.fullmatch(r"\$[A-Za-z_][A-Za-z0-9_]*", kern)) or set(kern) <= set("xX*•·…-")
 
 UNNUMBERED_OK = {
     "inhaltsverzeichnis", "abbildungsverzeichnis", "tabellenverzeichnis", "abkürzungsverzeichnis",

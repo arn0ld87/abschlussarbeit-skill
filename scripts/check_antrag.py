@@ -55,9 +55,9 @@ PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s
 DOUBLE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{3,})\s+\1\b", re.IGNORECASE)
 # Pfeile („Ausgangswert → Zielwert“) und Fragezeichen sind keine Zweifel und stehen auch in der Vorlage.
 DOUBT_RE = re.compile(r"ich weiß nicht|weiß ich nicht|unsicher,? ob|\bODER\b")
-NEG_RE = re.compile(r"\b(kein(e[nmrs]?)?|ohne|nicht)\b", re.IGNORECASE)
+NEG_RE = re.compile(r"\b(kein(e[nmrs]?)?|ohne|nicht|weder)\b", re.IGNORECASE)
 MOBIL_RE = re.compile(r"smartphone|handy|tablet|ipad|iphone", re.IGNORECASE)
-NETZ_RE = re.compile(r"\b(wlan|wifi|internet(?!zugang)|online|cloud)", re.IGNORECASE)
+NETZ_RE = re.compile(r"\b(wlan|wifi|internet|online|cloud)", re.IGNORECASE)
 
 # Befundkategorien (Feld "kategorie") und ihr Verhalten beim Exit-Code
 KAT_CALC = {"rechnen", "rahmen"}  # Exit 1 bei P-A/P-H
@@ -156,12 +156,52 @@ def praesentation_abschnitt(text: str) -> str:
     return m.group(1) if m else ""
 
 
-def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
-    """True, wenn das Muster in einem Teilsatz ohne vorangehende Verneinung steht."""
-    for teil in re.split(r"[.;,\n]", abschnitt):
-        m = muster.search(teil)
-        if m and not NEG_RE.search(teil[:m.start()]):
+BRECHER_RE = re.compile(r"^(mit|aber|sondern|jedoch|dafür|stattdessen|nur)$", re.IGNORECASE)
+BINDER_RE = re.compile(r"^(und|oder|noch|sowie|bzw)$", re.IGNORECASE)
+NACH_NEG_RE = re.compile(r"^(nicht|kein(e[nmrs]?)?|verboten|untersagt|ausgeschlossen)$", re.IGNORECASE)
+
+
+def _woerter(s: str) -> list[str]:
+    return re.findall(r"[^\W\d_]+", s)
+
+
+def _ist_geraet(wort: str) -> bool:
+    return bool(MOBIL_RE.search(wort) or NETZ_RE.search(wort))
+
+
+def _verneint(satz: str, m: re.Match) -> bool:
+    """Gilt die Verneinung im Satz für genau diesen Treffer?
+
+    Vorangestellt („kein Smartphone“, „weder … noch Tablet“, „kein Smartphone, Handy oder
+    Tablet“): Zwischen Verneinung und Treffer dürfen höchstens vier Wörter stehen, kein
+    Wort wie „mit“/„aber“ („ohne Beamer und mit Smartphone“ ist nicht verneint), und über
+    ein Komma hinweg nur weitere Geräte und Bindewörter („Kein Beamer nötig, Smartphone …“
+    ist nicht verneint).
+    Nachgestellt („Smartphone nutzen wir nicht“, „Smartphone: nicht erlaubt“): die
+    Verneinung folgt nach höchstens zwei Wörtern, ohne Komma dazwischen.
+    """
+    davor = satz[:m.start()]
+    negs = list(NEG_RE.finditer(davor))
+    if negs:
+        luecke = davor[negs[-1].end():]
+        woerter = _woerter(luecke)
+        frei = not any(BRECHER_RE.match(w) for w in woerter) and len(woerter) <= 4
+        if frei and ("," not in luecke or all(_ist_geraet(w) or BINDER_RE.match(w) for w in woerter)):
             return True
+    danach = satz[m.end():].split(",")[0]
+    woerter = _woerter(danach)
+    for i, w in enumerate(woerter[:4]):
+        if NACH_NEG_RE.match(w):
+            return i <= 3 and not any(_ist_geraet(x) for x in woerter[1:i])
+    return False
+
+
+def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
+    """True, wenn das Muster mindestens einmal ohne zugehörige Verneinung vorkommt."""
+    for satz in re.split(r"[.;\n]", abschnitt):
+        for m in muster.finditer(satz):
+            if not _verneint(satz, m):
+                return True
     return False
 
 
@@ -180,7 +220,11 @@ def parse_tables(lines: list[str]) -> list[dict]:
                 j += 1
             if col is not None:
                 # Gruppen bilden: Zeile mit Beschriftung in Spalte 1, darunter Unterzeilen ohne Beschriftung.
-                # Hat eine Phase Unterzeilen, ist ihre eigene Zahl eine Zwischensumme und zählt nicht doppelt.
+                # Zwei übliche Schreibweisen:
+                #   a) Phasenzeile nur mit Zahl („| **Analyse** | | **8** |“): die Zahl ist eine
+                #      Zwischensumme der Unterzeilen und zählt nicht doppelt.
+                #   b) Phasenzeile nennt schon die erste Aufgabe („| Analyse | Ist-Aufnahme | 5 |“):
+                #      die Zahl gehört zu dieser Aufgabe und zählt mit.
                 groups, total = [], None
                 for no, cells in rows:
                     if col >= len(cells):
@@ -192,12 +236,16 @@ def parse_tables(lines: list[str]) -> list[dict]:
                         if hours is not None:
                             total = {"line": no, "hours": hours}
                     elif label or not groups:
-                        groups.append({"line": no, "label": label, "hours": hours, "children": []})
+                        eigene_aufgabe = any(c.strip(" *_") for k, c in enumerate(cells) if k not in (0, col))
+                        groups.append({"line": no, "label": label, "hours": hours, "children": [],
+                                       "eigene_aufgabe": eigene_aufgabe})
                     elif hours is not None:
                         groups[-1]["children"].append(hours)
                 body, subtotals = [], []
                 for g in groups:
-                    if g["children"]:
+                    if g["children"] and g["eigene_aufgabe"]:
+                        body.append(sum(g["children"]) + (g["hours"] or 0))
+                    elif g["children"]:
                         s = sum(g["children"])
                         body.append(s)
                         if g["hours"] is not None and abs(g["hours"] - s) > 1e-9:

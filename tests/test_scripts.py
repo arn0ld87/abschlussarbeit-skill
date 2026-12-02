@@ -377,6 +377,55 @@ class AuditBefunde(unittest.TestCase):
         _, r = antrag_text("# Antrag\n\nEs handelt sich um ein internes Projekt.\n\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n")
         self.assertTrue(r["abdeckung"]["intern_extern"])
 
+    # --- Redteam 02.12.2026: Rückschritte aus Welle 1 (N1–N3) --------------------------
+    PM_KOPF = "# Antrag\n\n## Zeitplan\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n\n## Präsentationsmittel\n"
+
+    def _pm(self, satz):
+        _, r = antrag_text(self.PM_KOPF + satz + "\n")
+        return sorted(f["befund"][:6] for f in r["befunde"] if f["kategorie"] == "praesentation")
+
+    def test_praesentationsmittel_verneinung_gegenfaelle(self):
+        mobil, netz = "Mobile", "Kein I"
+        faelle = {
+            # verneint: kein Befund
+            "Kein Smartphone, Handy oder Tablet.": [],
+            "Laptop und Beamer, kein Smartphone, Tablet oder WLAN.": [],
+            "Weder Smartphone noch Tablet.": [],
+            "Smartphone nutzen wir nicht.": [],
+            "Smartphone: nicht erlaubt. Laptop und Beamer.": [],
+            "Kein Internet/WLAN und keine Smartphones einplanen; Demos vorab aufzeichnen.": [],
+            "Laptop, Beamer, kein Internetzugang.": [],
+            # nicht verneint: Befund
+            "Laptop ohne Beamer und mit Smartphone.": [mobil],
+            "Kein Beamer nötig, Smartphone als Hotspot.": [mobil],
+            "Laptop, Beamer und Tablet für die Demo.": [mobil],
+            "Internetzugang wird benötigt.": [netz],
+            "Smartphone für die Demo, Beamer nicht nötig.": [mobil],
+        }
+        for satz, erwartet in faelle.items():
+            self.assertEqual(self._pm(satz), erwartet, satz)
+
+    def test_tabelle_phase_mit_erster_aufgabe_in_derselben_zeile(self):
+        tab = ("# Antrag\n\n| Phase | Tätigkeit | Stunden |\n|---|---|---|\n| Analyse | Ist-Aufnahme | 5 |\n"
+               "| | Anforderungen | 3 |\n| Umsetzung | Installation | 32 |\n| Summe | | 40 |\n")
+        _, r = antrag_text(tab)
+        self.assertEqual(r["gesamt_stunden"], 40)
+        self.assertFalse([f for f in r["befunde"] if f["kategorie"] == "rechnen"], befund_text(r))
+        code, r = antrag_text(tab.replace("| Summe | | 40 |", "| Summe | | 38 |"))
+        self.assertTrue(any("ergeben 40 h" in f["befund"] for f in r["befunde"]), befund_text(r))
+        self.assertEqual(code, 1)
+
+    def test_geheimnis_verweis_gegenfaelle(self):
+        funde = ["Passwort: $Sommer2026!", "Kennwort: {Sommer2026!}", "Token: abcd1234efgh"]
+        verweise = ["Passwort: ${DB_PASSWORD}", "Passwort: $DB_PASSWORD", "Passwort: {{ vault_db_pw }}",
+                    "Passwort: $(pass show db)", "Passwort: <im Passwortmanager>", "Passwort: ********",
+                    "Token: `[[OFFEN: Ablageort]]`"]
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "s.md"
+            f.write_text("# 1 Test\n\n" + "\n\n".join(funde + verweise) + "\n", encoding="utf-8")
+            _, r = doc(f)
+            self.assertEqual([s["line"] for s in r["secrets"]], [3, 5, 7], r["secrets"])
+
     # --- check_antrag.py: keine stillen Falschwerte bei extrahiertem Text (P0-4) ---------
     def test_extrahierter_text_ohne_gesamtzeile_ist_nicht_belastbar(self):
         sys.path.insert(0, str(ROOT / "scripts"))
