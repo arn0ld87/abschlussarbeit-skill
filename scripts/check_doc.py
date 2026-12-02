@@ -67,11 +67,19 @@ PHRASES = [
 
 # Gruppe "wert" ist der mutmaßliche Geheimwert. Geprüft wird der Wert, nicht die ganze Zeile:
 # „Passwort: <im Passwortmanager>“ ist ein Verweis, „Kennwort: Sommer2026! … <Tresor>“ ein Fund.
+# Der Schlüsselname darf Teil eines Variablennamens sein (MYSQL_ROOT_PASSWORD, API_KEY_PROD) und
+# in Markdown-Auszeichnung stehen (**Passwort:** …), aber kein längeres Wort (Passwortrichtlinie).
+_KEY = r"(?:passwor[td]|kennwort|pwd|secret|api[_-]?key|token|psk)"
 SECRET_PATTERNS = [
     (r"-----BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY-----", "Privater Schlüssel im Dokument"),
-    (r"(?i)\b(passwor(t|d)|kennwort|pwd|secret|api[_-]?key|token)\s*[:=]\s*(?P<wert>\S{4,})", "Mögliches Passwort/Secret im Klartext"),
-    (r"(?i)\bpsk\s*[:=]\s*(?P<wert>\S{4,})", "Pre-Shared Key im Klartext"),
+    (r"(?i)(?<![\w])(?:\w+_)?" + _KEY + r"(?:_\w+)?[*_`]*\s*[:=]\s*[*_`\s]*(?P<wert>\S{4,})",
+     "Mögliches Passwort/Secret im Klartext"),
+    (r"://[^/\s:@]+:(?P<wert>[^@\s/]{4,})@", "Zugangsdaten in einer URL"),
 ]
+SECRET_COLUMN_RE = re.compile(r"(?i)^" + _KEY + r"$")
+KEIN_WERT = {"siehe", "laut", "mindestens", "maximal", "keiner", "keine", "kein", "none", "null", "nicht",
+             "wird", "über", "ueber", "per", "via", "vom", "nach", "gemäß", "gemaess", "liegt", "steht",
+             "entfällt", "leer", "unbekannt", "geheim", "geschwärzt"}
 
 
 def ist_verweis(wert: str) -> bool:
@@ -80,6 +88,8 @@ def ist_verweis(wert: str) -> bool:
     if w.startswith(("[[", "<", "{{", "${", "$(")) or "***" in wert:
         return True
     kern = w.strip("`\"'“”.,;")
+    if kern.lower() in KEIN_WERT:
+        return True  # „Passwort: siehe Passwortmanager“, „Token: keiner“
     # $DB_PASSWORD ist eine Variable, $Sommer2026! ein Kennwort, das mit $ beginnt.
     return bool(re.fullmatch(r"\$[A-Za-z_][A-Za-z0-9_]*", kern)) or set(kern) <= set("xX*•·…-")
 
@@ -115,10 +125,17 @@ def front_matter_end(lines: list[str]) -> int:
     return 0
 
 
+EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
+
+
 def parse_number(cell: str) -> float | None:
-    s = cell.strip().replace("€", "").replace("EUR", "").replace("%", "").replace("h", "").strip()
-    s = s.replace("*", "").strip()
-    if not s or not re.fullmatch(r"-?[\d.\s]*\d(,\d+)?|-?\d+(\.\d+)?", s):
+    """Zahl aus einer Tabellenzelle, auch mit Einheit oder „ca.“ („2 Std.“, „ca. 2 h“, „1.200,50 €“)."""
+    s = cell.strip().replace("*", "").strip()
+    m = re.fullmatch(r"(?i)(?:ca\.?|etwa|rund|~|≈)?\s*(-?[\d.,\s]*\d)\s*" + EINHEIT + r"?", s)
+    if not m:
+        return None
+    s = m.group(1).strip()
+    if not re.fullmatch(r"-?[\d.\s]*\d(,\d+)?|-?\d+(\.\d+)?", s):
         return None
     if "," in s:
         s = s.replace(".", "").replace(" ", "").replace(",", ".")
@@ -133,6 +150,24 @@ def parse_number(cell: str) -> float | None:
         return None
 
 
+SUMROW_RE = re.compile(r"(?i)^\W*(zwischensumme|teilsumme|summe|gesamt(?:summe|kosten|aufwand|betrag|stunden|preis|zeit|dauer)?"
+                       r"|total|insgesamt|[Σ∑])(?=\W|$)")
+
+
+def table_blocks(rows: list[tuple[int, str, bool]]) -> list[list[tuple[int, list[str]]]]:
+    """Markdown-Tabellen außerhalb von Codeblöcken als Listen (Zeilennummer, Zellen), ohne Trennzeile."""
+    out, cur = [], []
+    for n, line, code in rows + [(0, "", False)]:
+        if not code and line.strip().startswith("|"):
+            if not re.fullmatch(r"\s*\|?[\s:\-|]+\|?\s*", line):
+                cur.append((n, [c.strip() for c in line.strip().strip("|").split("|")]))
+        else:
+            if len(cur) >= 2:
+                out.append(cur)
+            cur = []
+    return out
+
+
 def check_tables(rows: list[tuple[int, str, bool]]) -> list[dict]:
     """Findet Markdown-Tabellen mit Summen-/Gesamtzeile und rechnet nach."""
     findings, table = [], []
@@ -143,23 +178,32 @@ def check_tables(rows: list[tuple[int, str, bool]]) -> list[dict]:
         if len(body) < 3:
             return
         header, data = body[0], body[1:]
-        for idx, (n, cells) in enumerate(data):
-            label = " ".join(cells).lower()
-            if re.search(r"\b(summe|gesamt|total|nutzwert gesamt)\b", label) and idx > 0:
-                for col in range(len(cells)):
-                    total = parse_number(cells[col])
-                    if total is None:
-                        continue
-                    vals = [parse_number(r[col]) for _, r in data[:idx] if col < len(r)]
-                    vals = [v for v in vals if v is not None]
-                    if len(vals) < 2:
-                        continue
-                    s = sum(vals)
-                    if abs(s - total) > max(0.01, abs(total) * 0.001):
-                        colname = header[1][col] if col < len(header[1]) else f"Spalte {col+1}"
-                        findings.append({"line": n, "column": colname, "expected": round(s, 2),
-                                         "stated": total})
-                break
+
+        def sumrow(cells):
+            # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
+            return next((m for c in cells[:2] if (m := SUMROW_RE.match(re.sub(r"[*_`]", "", c)))), None)
+
+        marks = [sumrow(cells) for _, cells in data]
+        sum_idx = [i for i, m in enumerate(marks) if m and i > 0]
+        prev = -1
+        for i in sum_idx:
+            n, cells = data[i]
+            teil = marks[i].group(1).lower() in ("zwischensumme", "teilsumme") or i != sum_idx[-1]
+            # Zwischensumme: nur die Zeilen seit der letzten Summenzeile. Endsumme: alle Wertzeilen.
+            basis = [r for j, (_, r) in enumerate(data[:i]) if not marks[j] and (j > prev or not teil)]
+            for col in range(len(cells)):
+                total = parse_number(cells[col])
+                if total is None:
+                    continue
+                vals = [parse_number(r[col]) for r in basis if col < len(r)]
+                vals = [v for v in vals if v is not None]
+                if len(vals) < 2:
+                    continue
+                s = sum(vals)
+                if abs(s - total) > max(0.01, abs(total) * 0.001):
+                    colname = header[1][col] if col < len(header[1]) else f"Spalte {col+1}"
+                    findings.append({"line": n, "column": colname, "expected": round(s, 2), "stated": total})
+            prev = i
 
     for n, line, code in rows:
         if not code and line.strip().startswith("|"):
@@ -231,12 +275,16 @@ def main() -> int:
     # Geheimnisse und öffentliche IPs
     secrets = []
     for n, l, _ in rows:
+        fund = None
         for pat, hint in SECRET_PATTERNS:
             for m in re.finditer(pat, l):
                 wert = m.groupdict().get("wert")
                 if wert is None or not ist_verweis(wert):
-                    secrets.append({"line": n, "hint": hint})
+                    fund = hint
                     break
+            if fund:
+                secrets.append({"line": n, "hint": fund})
+                break
         for ip in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", l):
             try:
                 addr = ipaddress.ip_address(ip)
@@ -244,6 +292,16 @@ def main() -> int:
                 continue
             if addr.is_global and not ip.startswith(("192.0.2.", "198.51.100.", "203.0.113.")):
                 secrets.append({"line": n, "hint": f"Öffentliche IP {ip} – anonymisieren? (Doku-Netze: 192.0.2.0/24 u. a.)"})
+
+    # Geheimnisse in Tabellenspalten („| Benutzer | Passwort |“)
+    for tbl in table_blocks(rows):
+        cols = [k for k, c in enumerate(tbl[0][1]) if SECRET_COLUMN_RE.match(re.sub(r"[*_`]", "", c).strip())]
+        for n, cells in tbl[1:]:
+            for k in cols:
+                wert = cells[k].strip() if k < len(cells) else ""
+                if len(wert) >= 4 and not ist_verweis(wert.split()[0]) and not any(s["line"] == n for s in secrets):
+                    secrets.append({"line": n, "hint": "Mögliches Passwort in einer Tabellenspalte"})
+    secrets.sort(key=lambda s: s["line"])
 
     # Überschriften
     headings, heading_issues = [], []

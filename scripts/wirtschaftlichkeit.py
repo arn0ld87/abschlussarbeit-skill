@@ -47,9 +47,12 @@ def num(s: str) -> float:
     elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
         s = s.replace(".", "")  # 1.890 ist in deutscher Schreibweise ein Tausender
     try:
-        return float(s)
+        x = float(s)
     except ValueError:
-        raise Eingabefehler(f"„{roh.strip()}“ ist keine lesbare Zahl.") from None
+        x = math.nan
+    if not math.isfinite(x):  # auch „nan“ und „inf“, die float() annimmt
+        raise Eingabefehler(f"„{roh.strip()}“ ist keine lesbare Zahl.")
+    return x
 
 
 def cmd_amort(a):
@@ -92,14 +95,16 @@ def cmd_nwa(a):
     except (ValueError, Eingabefehler):
         raise Eingabefehler(f"--skala „{a.skala}“ braucht die Form MIN-MAX, z. B. 1-10.") from None
     try:
-        f = open(a.datei, encoding="utf-8")
+        roh = open(a.datei, "rb").read()
     except OSError as e:
         raise Eingabefehler(f"Datei nicht lesbar: {a.datei} ({e.strerror}).") from None
-    with f:
-        sample = f.read(2048)
-        f.seek(0)
-        delim = ";" if sample.count(";") >= sample.count(",") else ","
-        rows = [r for r in csv.reader(f, delimiter=delim) if r and any(c.strip() for c in r)]
+    try:
+        inhalt = roh.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        inhalt = roh.decode("cp1252", errors="replace")  # CSV aus Excel unter Windows
+        print("Hinweis: Datei ist nicht UTF-8 und wurde als Windows-1252 gelesen; Umlaute prüfen.")
+    delim = ";" if inhalt[:2048].count(";") >= inhalt[:2048].count(",") else ","
+    rows = [r for r in csv.reader(inhalt.splitlines(), delimiter=delim) if r and any(c.strip() for c in r)]
     if len(rows) < 2 or len(rows[0]) < 3:
         raise Eingabefehler("CSV braucht eine Kopfzeile Kriterium;Gewicht;Alternative … und mindestens eine Datenzeile.")
     header, data = rows[0], rows[1:]
@@ -130,7 +135,11 @@ def cmd_nwa(a):
     print("| **Nutzwert** | 100 % | " + " | ".join(f"**{t:.2f}**" for t in totals) + " |")
     best = max(range(len(alts)), key=lambda i: totals[i])
     ranked = sorted(totals, reverse=True)
-    print(f"\nHöchster Nutzwert: {alts[best]} ({totals[best]:.2f})")
+    if len(ranked) > 1 and abs(ranked[0] - ranked[1]) < 1e-9:
+        gleich = [alts[i] for i, t in enumerate(totals) if abs(t - ranked[0]) < 1e-9]
+        print(f"\nGleichstand: {', '.join(gleich)} ({ranked[0]:.2f}) – die Analyse entscheidet nicht; Kriterien oder Gewichte prüfen.")
+    else:
+        print(f"\nHöchster Nutzwert: {alts[best]} ({totals[best]:.2f})")
     schwelle = 0.03 * hi  # 3 % des Skalenmaximums, bei 1–10 also 0,3
     if len(ranked) > 1 and ranked[0] - ranked[1] < schwelle:
         print(f"Hinweis: Abstand < {schwelle:g} – Ergebnis empfindlich gegenüber Gewichtung; Sensitivität diskutieren.")

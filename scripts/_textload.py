@@ -46,7 +46,10 @@ def load(path: Path) -> Loaded:
     suffix = path.suffix.lower()
     if suffix in TEXT_SUFFIXES:
         try:
-            return Loaded(path.read_text(encoding="utf-8"), suffix.lstrip(".") or "text", False)
+            text = path.read_text(encoding="utf-8-sig")
+            if not text.strip():
+                raise LoadError(f"{path.name} ist leer.")
+            return Loaded(text, suffix.lstrip(".") or "text", False)
         except UnicodeDecodeError as e:
             raise LoadError(
                 f"{path.name} ist keine UTF-8-Textdatei ({e.reason}). "

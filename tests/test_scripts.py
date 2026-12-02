@@ -436,8 +436,11 @@ class AuditBefunde(unittest.TestCase):
                    "Umsetzung    Installation                                       34\n"
                    "Summe                                                           40\n")
         r = check_antrag.analyse(pdftext, 40.0)
-        self.assertFalse(check_antrag.rechnung_belastbar(r, converted=True))
-        self.assertTrue(check_antrag.rechnung_belastbar(r, converted=False))
+        self.assertEqual(r["gesamt_stunden"], 40, "die Zeile „Summe 40“ ist eine Gesamtzeile, auch ohne Einheit")
+        self.assertTrue(check_antrag.rechnung_belastbar(r, converted=True))
+        ohne = check_antrag.analyse(pdftext.replace("Summe ", "      "), 40.0)
+        self.assertFalse(check_antrag.rechnung_belastbar(ohne, converted=True))
+        self.assertTrue(check_antrag.rechnung_belastbar(ohne, converted=False))
         gut = check_antrag.analyse(GOOD, 40.0)
         self.assertTrue(check_antrag.rechnung_belastbar(gut, converted=True))
 
@@ -528,6 +531,196 @@ class AuditBefunde(unittest.TestCase):
             subprocess.run(["bash", str(ROOT / "scripts/export.sh"), str(src), "html"], check=True,
                            capture_output=True, env={**os.environ, "FORCE": "1"})
             self.assertNotEqual(out.read_text(encoding="utf-8"), "ALT")
+
+
+def doc_text(text, *extra):
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "d.md"
+        f.write_text(text, encoding="utf-8")
+        return doc(f, *extra)
+
+
+class RedteamSkripte(unittest.TestCase):
+    """Befunde S1–S47 aus REDTEAM-BEFUNDE.md (02.12.2026), jeweils mit Gegenfall."""
+
+    # --- check_doc.py: Geheimnisse (S1–S4, S7) -------------------------------------------
+    def test_geheimnisse_in_ueblichen_schreibweisen(self):
+        funde = ["MYSQL_ROOT_PASSWORD: Sommer2026!", "DB_PASSWORD=Sommer2026!", "**Passwort:** Sommer2026!",
+                 "**Kennwort**: Sommer2026!", "Zugang: https://admin:Sommer2026!@host.example.org/",
+                 "API_KEY_PROD = abcd1234efgh"]
+        harmlos = ["Passwort: siehe Passwortmanager", "Passwort: mindestens 12 Zeichen", "Token: keiner",
+                   "Secret: none", "Passwortrichtlinie: Länge vor Komplexität", "Passwortmanager: Eintrag „PBS“",
+                   "Quelle: https://example.org/pfad:8443/seite", "DB_PASSWORD=${DB_PASSWORD}"]
+        _, r = doc_text("# 1 Test\n\n" + "\n\n".join(funde + harmlos) + "\n")
+        self.assertEqual([s["line"] for s in r["secrets"]], [3 + 2 * i for i in range(len(funde))], r["secrets"])
+
+    def test_geheimnis_in_tabellenspalte(self):
+        kopf = "# 1 Test\n\n| Benutzer | Passwort |\n|---|---|\n"
+        code, r = doc_text(kopf + "| admin | Sommer2026! |\n| gast | <im Passwortmanager> |\n| x | siehe Tresor |\n", "--strict")
+        self.assertEqual([s["line"] for s in r["secrets"]], [5], r["secrets"])
+        self.assertEqual(code, 1)
+        _, r = doc_text("# 1 Test\n\n| Zugang | Ablage Zugangsdaten |\n|---|---|\n| SSH | Passwortmanager, Eintrag PBS |\n")
+        self.assertEqual(r["secrets"], [])
+
+    # --- check_doc.py: Summenzeilen (S10–S15) --------------------------------------------
+    def _summen(self, tabelle):
+        return doc_text("# 1 K\n\n" + tabelle)[1]["sum_mismatches"]
+
+    def test_summenzeilen_varianten(self):
+        falsch = {
+            "Gesamtkosten": "| Posten | Betrag |\n|---|---|\n| A | 100 € |\n| B | 200 € |\n| Gesamtkosten | 350 € |\n",
+            "Std.": "| Phase | Dauer |\n|---|---|\n| A | 2 Std. |\n| B | 3 Std. |\n| Summe | 9 Std. |\n",
+            "Sigma": "| Posten | h | Kosten |\n|---|---|---|\n| A | 4 | 100 € |\n| B | 6 | 100 € |\n| Σ | 10 | 250 € |\n",
+            "Endsumme nach Zwischensumme": "| Phase | Stunden |\n|---|---|\n| A1 | 2 |\n| A2 | 3 |\n| Summe Analyse | 5 |\n| B1 | 10 |\n| B2 | 20 |\n| Summe | 99 |\n",
+        }
+        for name, tab in falsch.items():
+            self.assertEqual(len(self._summen(tab)), 1, name)
+        richtig = {
+            "Zwischensumme": "| Posten | h |\n|---|---|\n| A | 2 |\n| B | 3 |\n| Zwischensumme Hardware | 5 |\n| C | 5 |\n| Summe | 10 |\n",
+            "ca.": "| Phase | Stunden |\n|---|---|\n| A | 3 |\n| B | ca. 2 h |\n| C | 5 |\n| Summe | 10 |\n",
+            "Gesamttest ist keine Summe": "| Phase | Stunden |\n|---|---|\n| Analyse | 3 |\n| Gesamttest | 4 |\n| Übergabe | 3 |\n| Summe | 10 |\n",
+            "Nutzwert wird nicht summiert": "| Kriterium | Gewicht | A |\n|---|---|---|\n| X | 60 % | 8 |\n| Y | 40 % | 4 |\n| **Nutzwert** | 100 % | **6,40** |\n",
+        }
+        for name, tab in richtig.items():
+            self.assertEqual(self._summen(tab), [], name)
+
+    # --- leere Eingabe (S16) -------------------------------------------------------------
+    def test_leere_datei_ist_exit2(self):
+        for inhalt in ("", "\n\n  \n"):
+            with tempfile.TemporaryDirectory() as d:
+                f = Path(d) / "leer.md"
+                f.write_text(inhalt, encoding="utf-8")
+                for skript in ("check_doc.py", "check_antrag.py"):
+                    p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--strict"],
+                                       capture_output=True, text=True)
+                    self.assertEqual(p.returncode, 2, skript)
+                    self.assertIn("nichts geprüft", p.stderr, skript)
+
+    # --- check_antrag.py: Gesamtzeilen (S17–S19) -----------------------------------------
+    def test_gesamtzeile_ohne_einheit(self):
+        code, r = antrag_text("# Antrag\n\n## Zeitplanung\nAnalyse – 8 Stunden\nUmsetzung – 30 Stunden\n\nGesamt: 45\n")
+        self.assertEqual(r["gesamt_stunden"], 45)
+        self.assertEqual(code, 1)
+        self.assertTrue(any(f["stufe"] == "P-A" and f["kategorie"] == "rahmen" for f in r["befunde"]), befund_text(r))
+
+    def test_gesamtzeile_schreibweisen(self):
+        for zeile in ("Total: 40 Stunden", "∑ 40 Stunden", "Σ 40 h", "Gesamtaufwand: 40 Stunden", "Insgesamt 40 h", "Summe: 40"):
+            code, r = antrag_text(f"# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 32 Stunden\n{zeile}\n")
+            self.assertEqual((r["gesamt_stunden"], code), (40, 0), zeile + " " + befund_text(r))
+            self.assertEqual(len(r["gesamtzeilen"]), 1, zeile)
+
+    def test_gesamttest_ist_eine_phase(self):
+        code, r = antrag_text("# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 28 Stunden\nGesamttest und Abnahme – 4 Stunden\nGesamt: 40 Stunden\n")
+        self.assertEqual((r["gesamt_stunden"], code, len(r["gesamtzeilen"])), (40, 0, 1), befund_text(r))
+
+    # --- check_antrag.py: Listen (S20–S23, S25) ------------------------------------------
+    def test_flache_stundenliste(self):
+        liste = "- Analyse (8 h)\n- Planung (10 h)\n- Umsetzung (16 h)\n- Dokumentation (6 h)\n\nGesamt: 40 Stunden\n"
+        code, r = antrag_text("# Antrag\n\n## Zeitplanung\n" + liste)
+        self.assertEqual((code, len(r["phasen"])), (0, 4), befund_text(r))
+        code, r = antrag_text("# Antrag\n\n## Zeitplanung\n" + liste.replace("(6 h)", "(5 h)"))
+        self.assertEqual(code, 1, "39 h gegen Gesamt 40 muss auffallen")
+
+    def test_phasen_als_ueberschriften(self):
+        text = ("# Antrag\n\n### Phase 1: Analyse\n- Ist-Aufnahme (3 h)\n- Soll-Konzept (5 h)\n\n"
+                "### Phase 2: Umsetzung\n- Installation (32 h)\n\nGesamt: 40 Stunden\n")
+        code, r = antrag_text(text)
+        self.assertEqual(code, 0, befund_text(r))
+
+    def test_verschachtelte_liste_zaehlt_nicht_doppelt(self):
+        text = ("# Antrag\n\nAnalyse – 8 Stunden\n- Ist-Aufnahme (4 h)\n  - Interviews (2 h)\n  - Inventar (2 h)\n"
+                "- Anforderungen (4 h)\nUmsetzung – 32 Stunden\nGesamt: 40 Stunden\n")
+        code, r = antrag_text(text)
+        self.assertEqual(code, 0, befund_text(r))
+
+    def test_phase_mit_klammerzusatz_und_kommentar(self):
+        text = ("# Antrag\n\n<!-- Analyse – 9 Stunden (alter Stand) -->\nAnalyse – 8 Stunden (Ist-Analyse, Soll-Konzept)\n"
+                "Umsetzung – 32 Stunden\nGesamt: 40 Stunden\n")
+        code, r = antrag_text(text)
+        self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
+
+    def test_feld_nur_mit_kommentar_ist_leer(self):
+        _, r = antrag_text("# Antrag\n\n## Projektumfeld\n<!-- hier eintragen -->\n\n## Ziel\n---\n\n## Zeit\nGesamt: 40 Stunden\n")
+        self.assertEqual(sorted(f["befund"] for f in r["befunde"] if f["kategorie"] == "leeres_feld"),
+                         ["Feld „Projektumfeld“ ist leer.", "Feld „Ziel“ ist leer."])
+
+    # --- check_antrag.py: Tabellen (S27–S29) ---------------------------------------------
+    def test_tabellen_spaltenwahl(self):
+        faelle = {
+            "Nr-Spalte": "| Nr | Phase | Stunden |\n|---|---|---|\n| 1 | Analyse | 8 |\n| 2 | Umsetzung | 32 |\n| | Summe | 40 |\n",
+            "Total": "| Phase | Stunden |\n|---|---|\n| Analyse | 8 |\n| Umsetzung | 32 |\n| Total | 40 |\n",
+            "Dauer (h)": "| Phase | Dauer (h) |\n|---|---|\n| Analyse | 8 |\n| Umsetzung | 32 |\n| Summe | 40 |\n",
+            "Stundensatz daneben": "| Posten | Stundensatz | Stunden | Kosten |\n|---|---|---|---|\n| Analyse | 15 | 8 | 120 |\n"
+                                   "| Umsetzung | 15 | 32 | 480 |\n| Summe | | 40 | 600 |\n",
+        }
+        for name, tab in faelle.items():
+            code, r = antrag_text("# Antrag\n\n" + tab)
+            self.assertEqual((r["gesamt_stunden"], code), (40, 0), name + ": " + befund_text(r))
+
+    # --- check_antrag.py: Exit 2 über die Kommandozeile ----------------------------------
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_konvertiert_ohne_gesamtzeile_exit2(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.html"
+            f.write_text("<h1>Antrag</h1><p>Analyse – 8 Stunden</p><p>Umsetzung – 30 Stunden</p>", encoding="utf-8")
+            p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(f), "--json"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2)
+            self.assertEqual(json.loads(p.stdout)["exit_code"], 2)
+
+    # --- wirtschaftlichkeit.py (S38, S40, S41) -------------------------------------------
+    def test_nwa_kodierung_und_sonderwerte(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_bytes("Kriterium;Gewicht;A;B\nVerfügbarkeit;60;8;5\nKosten;40;4;9\n".encode("cp1252"))
+            self.assertIn("**6.40**", wirt("nwa", str(f)), "Excel-CSV in Windows-Kodierung muss lesbar sein")
+            f.write_text("Kriterium;Gewicht;A;B\nX;60;nan;5\nY;40;4;9\n", encoding="utf-8")
+            p = wirt_roh("nwa", str(f))
+            self.assertEqual(p.returncode, 2)
+            self.assertNotIn("Traceback", p.stderr)
+            f.write_text("Kriterium;Gewicht;A;B\nX;50;8;4\nY;50;4;8\n", encoding="utf-8")
+            self.assertIn("Gleichstand", wirt("nwa", str(f)))
+        self.assertEqual(wirt_roh("kosten", "--posten", "HW:inf").returncode, 2)
+
+    # --- export.sh, dist.sh (S44, S45, S47) ----------------------------------------------
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_export_schalter_und_quelle(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            src, out = Path(d) / "x.md", Path(d) / "x.html"
+            src.write_text("# Titel\n\nText.\n", encoding="utf-8")
+            out.write_text("ALT", encoding="utf-8")
+            sh = ["bash", str(ROOT / "scripts/export.sh")]
+            p = subprocess.run(sh + [str(src), "html"], capture_output=True, text=True, env={**os.environ, "FORCE": "0"})
+            self.assertEqual((p.returncode, out.read_text(encoding="utf-8")), (2, "ALT"), "FORCE=0 ist nicht gesetzt")
+            subprocess.run(sh + [str(src), "html"], check=True, capture_output=True,
+                           env={**os.environ, "FORCE": "1", "NUMBER_SECTIONS": "0"})
+            html = out.read_text(encoding="utf-8")
+            self.assertIn("<h1", html)
+            self.assertNotIn("header-section-number", html, "NUMBER_SECTIONS=0 ist nicht gesetzt")
+            subprocess.run(sh + [str(src), "html"], check=True, capture_output=True,
+                           env={**os.environ, "FORCE": "1", "NUMBER_SECTIONS": "1"})
+            self.assertIn("header-section-number", out.read_text(encoding="utf-8"))
+            vorher = src.read_text(encoding="utf-8")
+            p = subprocess.run(sh + [str(src), "html", str(src)], capture_output=True, text=True,
+                               env={**os.environ, "FORCE": "1"})
+            self.assertEqual((p.returncode, src.read_text(encoding="utf-8")), (2, vorher), "Quelle darf nie Ziel sein")
+
+    @unittest.skipUnless(shutil.which("zip"), "zip fehlt")
+    def test_dist_paket(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            p = subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), "rel.zip"], cwd=d, capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            ziel = Path(d) / "rel.zip"
+            self.assertTrue(ziel.is_file(), "relatives Ziel gehört ins Aufrufverzeichnis")
+            namen = subprocess.run(["unzip", "-Z1", str(ziel)], capture_output=True, text=True).stdout
+            self.assertIn("abschlussarbeit/SKILL.md", namen)
+            for verboten in ("/.git/", "tests/runs/", "__pycache__", ".DS_Store"):
+                self.assertNotIn(verboten, namen)
+            p = subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), "rel.zip"], cwd=d, capture_output=True, text=True,
+                               env={**os.environ, "FORCE": "0"})
+            self.assertEqual(p.returncode, 2, "FORCE=0 ersetzt nicht")
 
 
 if __name__ == "__main__":

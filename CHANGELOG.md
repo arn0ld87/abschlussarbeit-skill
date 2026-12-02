@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.3 – 2026-12-02
+Anlass: Redteam vom 02.12.2026 (`../REDTEAM-BEFUNDE.md`, Skriptbefunde). Nur Skripte und Tests.
+- `check_doc.py`, Geheimnisse: findet jetzt Variablennamen (`MYSQL_ROOT_PASSWORD: …`, `API_KEY_PROD = …`), ausgezeichnete Beschriftungen (`**Passwort:** …`), Zugangsdaten in URLs und Werte in einer Tabellenspalte „Passwort“. Kein Fund mehr bei „Passwort: siehe Passwortmanager“, „Token: keiner“ und ähnlichen Verweisen.
+- `check_doc.py`, Summen: erkennt „Gesamtkosten“, „Total“, „Insgesamt“, „Σ“, rechnet Zellen mit Einheit oder „ca.“ („2 Std.“, „ca. 2 h“), prüft Zwischensummen gegen ihren Abschnitt und die Endsumme gegen alle Wertzeilen (vorher wurde nur die erste Summenzeile geprüft).
+- Leere Dateien enden bei beiden Prüfskripten mit Exit 2 („nichts geprüft“).
+- `check_antrag.py`: Gesamtzeile ohne Einheit („Gesamt: 45“) und in den Schreibweisen „Total“, „Insgesamt“, „∑“, „Gesamtaufwand“; „Gesamttest und Abnahme“ ist eine Phase. Zeitpläne als reine Aufzählung oder mit Phasen als Überschriften werden richtig gelesen, tiefer eingerückte Unterpunkte zählen nicht doppelt. Phasenzeilen mit Klammerzusatz zählen; HTML-Kommentare werden ignoriert; ein Feld nur mit Kommentar oder Trennlinie gilt als leer. Tabellen: Summenzeile in beliebiger Spalte, Stundenspalte auch als „Dauer (h)“, eine Spalte „Stundensatz“ wird nicht mehr als Stundenspalte gewählt.
+- `wirtschaftlichkeit.py`: CSV in Windows-Kodierung wird gelesen (mit Hinweis), `nan`/`inf` sind Eingabefehler, Gleichstand in der Nutzwertanalyse wird benannt.
+- `export.sh`, `dist.sh`: Schalter gelten nur bei 1/true/yes/ja/on (`FORCE=0` ist aus); Quelle kann nie Ziel sein; relatives Ziel bei `dist.sh` gilt ab dem Aufrufverzeichnis.
+- Tests: 66 (Klasse `RedteamSkripte`, 17 Tests, jeder mit Gegenfall; darunter erstmals `dist.sh` und der Exit-2-Pfad über die Kommandozeile).
+- Bekannt und offen: Versionsnummern wie 2.4.1.0 werden als öffentliche IP gemeldet; öffentliche IPv6-Adressen nicht erkannt; Stundenbereiche („2–3“) werden nicht als Bereich behandelt.
+
 ## 1.2.2 – 2026-12-02
 Anlass: Redteam vom 02.12.2026 (`../REDTEAM-BEFUNDE.md`, R1 bis R6). Nur Regeltexte.
 - KI-Kennzeichnung: Der Skill schreibt sie nicht mehr ungefragt in den Text. Er protokolliert seinen Einsatz in der Projektakte (neuer Abschnitt „KI-Einsatz“) und fragt einmal, bei Review, IHK-Prüfung oder vor dem Export. Neu: Prüfpunkt „KI-Kennzeichnung“ in `qualitaetspruefung.md`, Zeile in der Doku-Checkliste; fehlt die Kennzeichnung bei bekanntem Einsatz in einer Abgabefassung, ist das KRITISCH (IHK zu Leipzig, L-KI).

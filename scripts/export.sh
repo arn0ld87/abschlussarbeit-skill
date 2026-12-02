@@ -15,12 +15,16 @@
 #   FORCE=1                       vorhandene Ausgabedatei ersetzen
 set -euo pipefail
 
+# Schalter gelten nur bei 1/true/yes/ja/on; FORCE=0 ist „aus“.
+an() { [[ "${1:-}" =~ ^(1|true|yes|ja|on)$ ]]; }
+
 in="${1:?Eingabedatei fehlt}"
 fmt="${2:?Format fehlt (docx|pdf|html)}"
 out="${3:-${in%.*}.$fmt}"
 
 [[ -f "$in" ]] || { echo "Eingabedatei nicht gefunden: $in" >&2; exit 2; }
-[[ -e "$out" && -z "${FORCE:-}" ]] && { echo "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen." >&2; exit 2; }
+[[ "$in" -ef "$out" ]] && { echo "Ziel und Quelle sind dieselbe Datei ($in) – nichts geschrieben." >&2; exit 2; }
+[[ -e "$out" ]] && ! an "${FORCE:-}" && { echo "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen." >&2; exit 2; }
 [[ -n "${TEXBIN:-}" ]] && PATH="$TEXBIN:$PATH"
 command -v pandoc >/dev/null || { echo "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)." >&2; exit 2; }
 
@@ -29,7 +33,7 @@ common=(--from=markdown+pipe_tables+grid_tables+yaml_metadata_block+implicit_fig
         --resource-path="$(dirname "$in")")
 # Die Vorlagen und check_doc.py arbeiten mit Nummern im Markdown („# 1 Einleitung“).
 # Pandoc nummeriert deshalb nur auf ausdrücklichen Wunsch, sonst stünde „1 1 Einleitung“ im Ergebnis.
-[[ -n "${NUMBER_SECTIONS:-}" ]] && common+=(--number-sections)
+an "${NUMBER_SECTIONS:-}" && common+=(--number-sections)
 
 if grep -q '^```mermaid' "$in"; then
   if command -v mermaid-filter >/dev/null; then
@@ -72,8 +76,8 @@ case "$fmt" in
           -V colorlinks=true -V linkcolor=black -V toccolor=black -V urlcolor=blue)
     # Libertinus Serif (TeX Live) enthält auch ≤, ≠, →; Latin Modern nicht
     args+=(-V mainfont="${FONT:-Libertinus Serif}")
-    [[ -n "${LOF:-}" ]] && args+=(-V lof=true)
-    [[ -n "${LOT:-}" ]] && args+=(-V lot=true)
+    an "${LOF:-}" && args+=(-V lof=true)
+    an "${LOT:-}" && args+=(-V lot=true)
     pandoc "$in" "${args[@]}" -o "$out"
     echo "PDF erstellt: $out"
     ;;

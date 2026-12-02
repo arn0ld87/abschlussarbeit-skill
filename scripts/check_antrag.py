@@ -49,7 +49,16 @@ from _textload import LoadError, load  # noqa: E402
 PROFIL = "FISI, IHK zu Leipzig (FIAusbV 2020, Rahmen höchstens {h} h inkl. Dokumentation)"
 HOURS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b)", re.IGNORECASE)
 BULLET_RE = re.compile(r"^\s*(?:[-*•–]\s+|\d+\)\s+)")
-TOTAL_RE = re.compile(r"^\W*(gesamt|summe|zeitplanung\s*:)", re.IGNORECASE)
+# Gesamtzeile: „Gesamt: 40 Stunden“, „Summe“, „Total“, „Insgesamt“, „∑ 40 h“, „Gesamtaufwand …“.
+# „Gesamttest und Abnahme – 4 Stunden“ ist eine Phase, deshalb nur bekannte Zusammensetzungen.
+_TOTAL_WORT = r"(?:gesamt(?:summe|aufwand|stunden|zeit|dauer)?|summe|total|insgesamt)"
+TOTAL_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r"\b|zeitplanung\s*:)", re.IGNORECASE)
+# Gesamtzeile ohne Einheit („Gesamt: 45“): nur wenn die Zeile aus Beschriftung und Zahl besteht.
+TOTAL_OHNE_EINHEIT_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")\W*(\d+(?:[.,]\d+)?)\W*$", re.IGNORECASE)
+SUMCELL_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")(?=\W|$)", re.IGNORECASE)
+STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan)|^h$|\(h\)", re.IGNORECASE)
+KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNORECASE)
+LEERZEILE_RE = re.compile(r"\s*(?:([-*_])\s*){3,}")  # Trennlinie zählt nicht als Inhalt
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]*)\]\]")
 DOUBLE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{3,})\s+\1\b", re.IGNORECASE)
@@ -105,31 +114,64 @@ def is_prose(text: str, m: re.Match) -> bool:
     if first and first.group(0).islower():
         return True
     rest = text[m.end():]
+    if re.fullmatch(r"\W*[(\[].*[)\]]\W*", rest):
+        return False  # „Analyse – 8 Stunden (Ist-Analyse, Soll-Konzept)“ ist eine Phase mit Zusatz
     return len(re.findall(r"[^\W\d_]+", rest)) >= 2
 
 
 def parse_hours(lines: list[str]) -> dict:
-    """Sammelt Phasen, Teilaufgaben und Gesamtzeilen aus Listen-/Fließtextformat."""
+    """Sammelt Phasen, Teilaufgaben und Gesamtzeilen aus Listen-/Fließtextformat.
+
+    Aufzählungen: Steht die Aufzählung unter einer Phasenzeile („Analyse – 8 Stunden“), sind die
+    Punkte ihre Teilaufgaben. Besteht der Zeitplan nur aus einer Aufzählung („- Analyse (8 h)“,
+    „- Planung (10 h)“) oder stehen die Punkte unter Überschriften ohne Stunden, ist jeder Punkt
+    eine eigene Phase. Tiefer eingerückte Unterpunkte erläutern ihre Teilaufgabe und zählen nicht mit.
+    """
     phases: list[dict] = []
     totals: list[dict] = []
+    neu_beginnen = True  # nach einer Überschrift ohne Stunden gehört ein Punkt nicht zur vorigen Phase
+
+    def phase(no, hours, text, bullet, indent):
+        phases.append({"line": no, "hours": hours, "text": text, "children": [],
+                       "bullet": bullet, "indent": indent, "child_indent": None})
+
     for no, line in enumerate(lines, 1):
         if line.lstrip().startswith("|"):
             continue  # Tabellen separat
         if re.match(r"^#\s", line):
             continue  # Dokumenttitel (Überschrift Ebene 1) ist keine Phase
+        text = line.strip()
         m = HOURS_RE.search(line)
+        if TOTAL_RE.match(text):
+            if m:
+                totals.append({"line": no, "hours": to_float(m.group(1)), "text": text})
+            elif (ohne := TOTAL_OHNE_EINHEIT_RE.match(text)):
+                totals.append({"line": no, "hours": to_float(ohne.group(1)), "text": text})
+            continue
         if not m:
+            if re.match(r"^#{2,6}\s", line):
+                neu_beginnen = True
             continue
         hours = to_float(m.group(1))
-        text = line.strip()
-        if TOTAL_RE.match(text):
-            totals.append({"line": no, "hours": hours, "text": text})
-        elif BULLET_RE.match(line) and phases:
-            phases[-1]["children"].append({"line": no, "hours": hours, "text": text})
+        if BULLET_RE.match(line):
+            indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
+            ph = phases[-1] if phases and not neu_beginnen else None
+            if ph is None or (ph["bullet"] and indent <= ph["indent"]):
+                # Ein Punkt wird nur dann zur Phase, wenn er wie eine Phasenzeile aussieht.
+                # „- Wiederherstellung in unter 2 Stunden, nachgewiesen …“ ist ein Ziel, kein Zeitplan.
+                if not ((text.endswith(".") and len(text) > 60) or is_prose(text, m)):
+                    phase(no, hours, text, True, indent)
+                    neu_beginnen = False
+            else:
+                if ph["child_indent"] is None:
+                    ph["child_indent"] = indent
+                if indent <= ph["child_indent"]:
+                    ph["children"].append({"line": no, "hours": hours, "text": text})
         elif (text.endswith(".") and len(text) > 60) or is_prose(text, m):
             continue  # Fließtext mit Stundenangabe, keine Phase
         else:
-            phases.append({"line": no, "hours": hours, "text": text, "children": []})
+            phase(no, hours, text, False, -1)
+            neu_beginnen = False
     return {"phases": phases, "totals": totals}
 
 
@@ -142,7 +184,7 @@ def empty_sections(lines: list[str]) -> list[tuple[int, str]]:
     out = []
     for n, (i, lvl) in enumerate(heads):
         end = next((j for j, l2 in heads[n + 1:] if l2 <= lvl), len(lines))
-        if not any(l.strip() for l in lines[i + 1:end]):
+        if not any(l.strip() and not LEERZEILE_RE.fullmatch(l) for l in lines[i + 1:end]):
             out.append((i + 1, lines[i].lstrip("# ").strip()))
     return out
 
@@ -212,7 +254,8 @@ def parse_tables(lines: list[str]) -> list[dict]:
     while i < len(lines):
         if lines[i].lstrip().startswith("|") and i + 1 < len(lines) and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[i + 1]):
             header = [c.strip() for c in lines[i].strip().strip("|").split("|")]
-            col = next((k for k, c in enumerate(header) if re.search(r"stunden|std|aufwand|^h$", c, re.I)), None)
+            col = next((k for k, c in enumerate(header)
+                        if STUNDENSPALTE_RE.search(c) and not KEINE_STUNDENSPALTE_RE.search(c)), None)
             j = i + 2
             rows = []
             while j < len(lines) and lines[j].lstrip().startswith("|"):
@@ -232,7 +275,7 @@ def parse_tables(lines: list[str]) -> list[dict]:
                     label = re.sub(r"[*_]", "", cells[0]).strip()
                     num = re.search(r"(\d+(?:[.,]\d+)?)", cells[col].replace("*", ""))
                     hours = to_float(num.group(1)) if num else None
-                    if re.match(r"^(summe|gesamt)", label, re.I):
+                    if any(SUMCELL_RE.match(re.sub(r"[*_`]", "", c)) for k, c in enumerate(cells) if k != col):
                         if hours is not None:
                             total = {"line": no, "hours": hours}
                     elif label or not groups:
@@ -261,6 +304,8 @@ def parse_tables(lines: list[str]) -> list[dict]:
 
 
 def analyse(text: str, max_h: float) -> dict:
+    # HTML-Kommentare sind kein Antragstext; Zeilenumbrüche bleiben, damit Zeilennummern stimmen.
+    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     lines = text.splitlines()
     parsed = parse_hours(lines)
     phases, totals = parsed["phases"], parsed["totals"]
