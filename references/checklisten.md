@@ -36,6 +36,7 @@ Formales
 - [ ] [V] Umfang innerhalb der Vorgabe (Zählweise beachten: inkl./exkl. Anlagen)
 - [ ] [V] Deckblatt mit den geforderten Angaben
 - [ ] [V] Persönliche Erklärung/Eigenständigkeitserklärung, falls gefordert, unterschrieben
+- [ ] [V] KI-Einsatz an jeder Einsatzstelle mit Bezugsquelle und Verwendungsdatum ausgewiesen und im Literaturverzeichnis als „Hilfsmittel“ aufgeführt (IHK zu Leipzig, L-KI; Prüfpunkt in `qualitaetspruefung.md`)
 - [ ] [E] Inhalts-, Abbildungs-, Tabellen-, Abkürzungs-, Quellenverzeichnis
 - [ ] [E] Nummerierte Überschriften, Seitenzahlen, Kopf-/Fußzeile
 - [ ] [E] Alle Abbildungen/Tabellen beschriftet und im Text referenziert

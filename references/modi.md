@@ -2,7 +2,7 @@
 
 Inhalt: [/fisi-plan](#fisi-plan) · [/fisi-write](#fisi-write) · [/fisi-ihk](#fisi-ihk) · [/fisi-techcheck](#fisi-techcheck) · [/fisi-review](#fisi-review) · [/fisi-redteam](#fisi-redteam) · [/fisi-fachgespraech](#fisi-fachgespraech) · [/fisi-sources](#fisi-sources) · [/fisi-export](#fisi-export)
 
-Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und ergänzen sie am Ende um neue Fakten und offene Punkte. Gibt es keine, legen nur /fisi-plan und /fisi-write sie an; Prüfmodi bieten sie am Ende an.
+Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und ergänzen sie am Ende um neue Fakten und offene Punkte. Aus einer Aussage des Nutzers wird der Status ANGABE; BELEGT steht nur dort, wo er den Nachweis benennt (Datei, Screenshot, Log, Protokoll). Gibt es keine, legen nur /fisi-plan und /fisi-write sie an; Prüfmodi bieten sie am Ende an.
 
 ---
 
@@ -24,11 +24,12 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 **Ziel:** Einen Abschnitt erarbeiten – auf Basis echter Fakten.
 
 1. Abschnitt und Zweck klären (was soll der Leser danach wissen/glauben können?).
-2. Faktenbasis zusammenstellen: Was steht in Akte/Notizen/Logs? Was fehlt? Bei Lücken entweder kurz nachfragen oder mit Platzhaltern schreiben – nie auffüllen.
+2. Faktenbasis zusammenstellen: Was steht in Akte/Notizen/Logs? Was fehlt? Bei Lücken entweder kurz nachfragen oder mit Platzhaltern schreiben – nie auffüllen. Ergebnisse, Messwerte und Zeiten aus einer bloßen ANGABE bekommen `[[NACHWEIS: …]]` (Regel in `integritaet.md`, „Faktenbasis zuerst“).
 3. Bei Prüfungsleistungen (B, benotete A/D) zuerst anbieten: Stichpunktgerüst + Leitfragen, die der Prüfling selbst ausformuliert. Formuliert der Nutzer lieber selbst vor und lässt überarbeiten, ist das der bevorzugte Weg. Wünscht er einen Formulierungsvorschlag, schreibe ihn eng an seinen Fakten und markiere, wo seine eigenen Worte/Begründungen hingehören (siehe `integritaet.md`).
 4. Schreiben nach `schreibstil.md`. Entscheidungen immer mit Begründung, Alternativen und Kriterien. Ergebnisse nur mit Beleg oder `[[NACHWEIS: …]]`.
 5. Nur diesen Abschnitt ändern. Folgeänderungen an anderen Stellen als Hinweisliste ausgeben.
-6. Am Ende: 3–5 Fragen, die ein Prüfer zu diesem Abschnitt stellen könnte – damit der Prüfling prüft, ob er den Text vertreten kann.
+6. Am Ende: 3–5 Fragen, die ein Prüfer zu diesem Abschnitt stellen könnte – damit der Prüfling prüft, ob er den Text vertreten kann. Darunter die Liste „Offene Nachweise“ (jeder gesetzte `[[NACHWEIS]]`-Marker mit dem, was ihn auflöst).
+7. Bei Prüfungsleistungen den KI-Einsatz in der Projektakte protokollieren (Datum, Abschnitt, Art). Keine Kennzeichnung ungefragt in den Text schreiben und nicht danach fragen; das geschieht bei Review oder Export (`integritaet.md`, „Kennzeichnung“).
 
 ## /fisi-ihk
 
@@ -37,7 +38,7 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 1. `ihk-anforderungen.md` laden. Nur Kriterien mit Status V oder V (soll) als Prüfmaßstab verwenden; E als Empfehlung, NV und A nur als Hinweis.
 2. Fragen, ob es betriebs-/schulspezifische oder neuere IHK-Vorgaben gibt (z. B. aktuelles Merkblatt, Antragsformular im Portal). Wenn ja: diese vorrangig.
 3. Antrag: zuerst `python3 scripts/check_antrag.py <datei>` (Stundensummen, Rahmen, Pufferzeile, Themenabdeckung, Präsentationsmittel). Die Datei darf `.md`, `.docx`, `.odt` oder `.pdf` (mit Textebene) sein; bei konvertierten Formaten die Warnung weitergeben (Tabellen/Layout können fehlen), bei Exit 2 den Fehler melden statt zu überspringen. Exit 0 ist kein „bestanden“. Gilt der Antrag für einen anderen Beruf oder eine andere Kammer: `--max-stunden` setzen und Leipziger Maßstäbe als nicht übertragbar kennzeichnen. Dann `antragspruefung-leipzig.md` laden und den Antrag Feld für Feld gegen den Beanstandungskatalog (P-A / P-H) prüfen, ergänzt um die Checkliste „Projektantrag“ aus `checklisten.md`. Besonders: Projektgegenstand verständlich? Mengengerüst, Abgrenzung, Schnittstellen? Intern/extern? Alternativen? Wirtschaftlichkeit angekündigt? Test-, Admin- und Kundendoku im Zeitplan? Summen korrekt, eine Gesamtsumme? Eigenleistung klar? Typische Schwächen aus `dokumentarten.md` B.2. Fragt der Nutzer nach dem Puffer, die Antwort im Abschnitt „Zeitplan und Puffer“ der Datei verwenden.
-4. Dokumentation: Checkliste „Projektdokumentation“. `check_doc.py` laufen lassen (Umfang, Struktur, Platzhalter).
+4. Dokumentation: Checkliste „Projektdokumentation“. `check_doc.py` laufen lassen (Umfang, Struktur, Platzhalter). Prüfpunkt „KI-Kennzeichnung“ aus `qualitaetspruefung.md` anwenden.
 5. **Dokumentation:** Bericht nach Format in `qualitaetspruefung.md`, mit Spalte „Grundlage“ (welche Vorgabe, welcher Status).
    **Antrag:** ausschließlich das Format am Ende von `antragspruefung-leipzig.md` (Vorab-Einschätzung, Tabelle mit Stufe und Textbaustein, Rechenprüfung, Überarbeitungsvorschläge mit Platzhaltern). `qualitaetspruefung.md` wird für den Antrag **nicht** geladen: keine 12-Kriterien-Rubrik, keine 0–3-Stufen, keine Gesamtorientierung in Prozent, keine Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG. Die Stufe ist P-A, P-H oder E.
    Textbausteine tragen die Stufe aus dem Katalog (L-CL) und werden nicht verschärft; was nicht im Katalog steht, ist E ohne Baustein (Regeln in `antragspruefung-leipzig.md`).
@@ -61,7 +62,7 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 
 1. `check_doc.py` ausführen (liegt die Doku als DOCX/PDF vor, liest das Skript sie direkt; Konvertierungswarnung an den Nutzer weitergeben, bei Exit 2 den Fehler melden und anderes Format erbitten).
 2. Unabhängig prüfen lassen (siehe SKILL.md „Unabhängige Qualitätsprüfung“), Rubrik `qualitaetspruefung.md`. Für Kriterium 1 (Fachlichkeit) zusätzlich `techcheck.md` laden und die technischen Aussagen gegen dessen Prüfregeln lesen (z. B. Verfahrenswahl bei WLAN/802.1X, Subnetze, Backup, Cluster).
-3. Alle 12 Kriterien bewerten, Befunde nach Schweregrad, Bericht im festen Format.
+3. Alle 12 Kriterien bewerten, Befunde nach Schweregrad, Bericht im festen Format. Prüfpunkt „KI-Kennzeichnung“ aus `qualitaetspruefung.md` anwenden.
 4. Am Ende: die drei wirksamsten nächsten Schritte.
 
 ## /fisi-redteam
@@ -77,7 +78,9 @@ Suche gezielt nach:
 - Next-Next-Finish-Projekten ohne konzeptionellen Anteil
 - unbelegten Erfolgsbehauptungen, fehlenden Tests, Tests ohne Bezug zu Anforderungen
 - Sicherheitslücken (Passwörter im Klartext, Default-Credentials, offene Ports, fehlendes Backup-Konzept)
-- KI-typischer Sprache ohne Substanz (`schreibstil.md`)
+- KI-typischer Sprache ohne Substanz (`schreibstil.md`) – Empfehlung ist dann Inhalt nachliefern, nicht Umformulieren
+- fehlender oder unvollständiger KI-Kennzeichnung (Prüfpunkt in `qualitaetspruefung.md`)
+- Werten, die mit den fiktiven Beispielen in `examples/` übereinstimmen
 - Wirtschaftlichkeitsrechnungen mit Rechenfehlern oder unrealistischen Annahmen
 
 Ausgabe: Berichtsformat aus `qualitaetspruefung.md`, die Befundtabellen um die Spalte „Prüferfrage“ ergänzt (welche Frage der Befund im Fachgespräch auslösen würde). Zum Schluss: „Die drei Fragen, vor denen Sie sich am meisten fürchten sollten“.
@@ -100,4 +103,4 @@ Ablauf und Bewertungsraster in `quellen.md`. Ausgabe: Tabelle je Quelle (Typ, Se
 
 ## /fisi-export
 
-Ablauf in `export.md`. Eingabe ist Markdown; `scripts/export.sh <datei.md> docx|pdf|html` schreibt neben die Quelldatei (die Quelle wird nie überschrieben). Vor dem Export `check_doc.py`; offene Platzhalter melden und fragen, ob trotzdem exportiert werden soll (Entwurf) – im Dokument bleiben sie sichtbar. Nach dem Export prüfen, dass die Ausgabedatei existiert, und fehlende Werkzeuge (Pandoc, LuaLaTeX, mermaid-cli) benennen statt still ein anderes Format zu liefern. Die Leipziger Abgabe-PDF (Reihenfolge, Kunden-/Admindoku mit eigener Seitenzählung, ≤ 4 MB) setzt der Nutzer aus Einzelteilen zusammen; das ausdrücklich sagen.
+Ablauf in `export.md`. Eingabe ist Markdown; `scripts/export.sh <datei.md> docx|pdf|html` schreibt neben die Quelldatei (die Quelle wird nie überschrieben). Vor dem Export einer Prüfungsleistung einmal fragen, ob die KI-Kennzeichnung jetzt eingefügt werden soll, wenn die Projektakte KI-Einsatz verzeichnet und das Dokument keine Kennzeichnung enthält (`integritaet.md`, „Kennzeichnung“); bei Nein ohne weitere Nachfrage exportieren und den Punkt in der Ausgabe als offen nennen. Vor dem Export `check_doc.py`; offene Platzhalter melden und fragen, ob trotzdem exportiert werden soll (Entwurf) – im Dokument bleiben sie sichtbar. Nach dem Export prüfen, dass die Ausgabedatei existiert, und fehlende Werkzeuge (Pandoc, LuaLaTeX, mermaid-cli) benennen statt still ein anderes Format zu liefern. Die Leipziger Abgabe-PDF (Reihenfolge, Kunden-/Admindoku mit eigener Seitenzählung, ≤ 4 MB) setzt der Nutzer aus Einzelteilen zusammen; das ausdrücklich sagen.

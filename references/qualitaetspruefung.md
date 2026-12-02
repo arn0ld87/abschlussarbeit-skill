@@ -29,7 +29,7 @@ Bewertung je Kriterium auf einer **4-stufigen Skala**:
 | 7 | Dokumentation | Vollständig, verständlich für die Zielgruppe, Anhänge sinnvoll, Kunden-/Admindoku vorhanden (wo gefordert)? |
 | 8 | Quellen | Seriös, aktuell, eindeutig, einheitlich zitiert; keine unbelegten Fremdaussagen? |
 | 9 | Sprache | Sachlich, präzise, verständlich, frei von Floskeln/KI-Mustern, Rechtschreibung? |
-| 10 | Formalien | Verifizierte Vorgaben eingehalten (Umfang, Deckblatt, Verzeichnisse, Beschriftungen, Seitenzahlen, Erklärung)? |
+| 10 | Formalien | Verifizierte Vorgaben eingehalten (Umfang, Deckblatt, Verzeichnisse, Beschriftungen, Seitenzahlen, Erklärung, KI-Kennzeichnung)? |
 | 11 | Eigenleistung | Eigene Entscheidungen und Tätigkeiten erkennbar und von Fremdleistung abgegrenzt? |
 | 12 | Prüfungstauglichkeit | Erfüllt die Arbeit die verifizierten Kriterien der zuständigen Stelle? Kann der Prüfling sie im Fachgespräch vertreten? |
 
@@ -55,10 +55,19 @@ Faustregel für den Schweregrad: Ein Befund in einem Kriterium mit hoher Punktza
 
 | Stufe | Bedeutung | Beispiel |
 |---|---|---|
-| **KRITISCH** | Gefährdet das Bestehen oder ist fachlich/rechtlich falsch | Erfundene/unbelegte Testergebnisse, falsche Subnetzberechnung als Basis des Konzepts, Passwörter im Dokument, kein Bezug zum genehmigten Antrag, fehlende Eigenleistung |
+| **KRITISCH** | Gefährdet das Bestehen oder ist fachlich/rechtlich falsch | Erfundene/unbelegte Testergebnisse, falsche Subnetzberechnung als Basis des Konzepts, Passwörter im Dokument, kein Bezug zum genehmigten Antrag, fehlende Eigenleistung, KI-Einsatz ohne Kennzeichnung in einer Abgabefassung (IHK zu Leipzig) |
 | **HOCH** | Deutlicher Punktverlust wahrscheinlich | Keine Alternativen, Wirtschaftlichkeit fehlt/falsch, Tests ohne Anforderungsbezug |
 | **MITTEL** | Spürbarer Mangel, gut behebbar | Uneinheitliche Begriffe, fehlende Abbildungsbeschriftungen, schwache Begründung einzelner Punkte |
 | **NIEDRIG** | Feinschliff | Tippfehler, Formatierungsdetails |
+
+## Prüfpunkt KI-Kennzeichnung
+
+Gilt bei Prüfungsleistungen in jedem Bericht nach diesem Format. Maßstab für die IHK zu Leipzig: `ihk-anforderungen.md` §6 (Ausweis mit Bezugsquelle und Verwendungsdatum an den Einsatzstellen, Aufführung als Hilfsmittel; ohne diese Angaben unzulässiges Hilfsmittel). Für andere Stellen deren Regel erfragen.
+
+1. Feststellen, ob KI-Einsatz bekannt ist: Abschnitt „KI-Einsatz“ der Projektakte, Angaben des Nutzers, eigene Mitarbeit an diesem Dokument. Ist nichts bekannt, einmal fragen.
+2. Im Dokument suchen: Kennzeichnung an den Einsatzstellen (Werkzeug bzw. Bezugsquelle, Datum) und Abschnitt „Hilfsmittel“ im Literaturverzeichnis.
+3. Einstufen: Einsatz bekannt und Kennzeichnung fehlt oder ist unvollständig → **KRITISCH** bei einer Abgabefassung, **HOCH** bei einem Entwurf, jeweils mit Fundstelle und dem, was fehlt. Kein Einsatz bekannt → im Abschnitt „Grundlage“ vermerken, dass der Punkt auf der Angabe des Prüflings beruht.
+4. Im Abschnitt „Rückfragen an den Prüfling“ einmal fragen, ob die Kennzeichnung jetzt eingefügt werden soll. Nicht ungefragt einfügen. Der Befund bleibt im Bericht stehen, auch wenn der Prüfling später einfügen will.
 
 ## Berichtsformat (immer so)
 

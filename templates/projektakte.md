@@ -2,6 +2,7 @@
 
 > Arbeitsgrundlage für den Skill und den Prüfling. Jede Information mit Status:
 > **BELEGT** (Nachweis vorhanden, Ort angeben) · **ANGABE** (vom Prüfling gesagt, noch ohne Nachweis) · **OFFEN** (fehlt)
+> BELEGT trägt nur der Prüfling ein bzw. bestätigt es mit dem Ort des Nachweises. Ergebnisse und Messwerte mit Status ANGABE stehen im Text mit `[[NACHWEIS: …]]`.
 > Diese Datei wird nicht abgegeben.
 
 ## Rahmen
@@ -60,6 +61,14 @@
 | Stundensatz Mitarbeitende | | | |
 | Hardware/Lizenzen | | | |
 | Einsparung je Periode | | | |
+
+## KI-Einsatz
+
+Wird laufend geführt. Grundlage für die Kennzeichnung im Dokument, die erst auf Wunsch des Prüflings eingefügt wird (IHK zu Leipzig: an jeder Einsatzstelle mit Bezugsquelle und Verwendungsdatum, dazu „Hilfsmittel“ im Literaturverzeichnis).
+
+| Datum | Kapitel/Abschnitt | Werkzeug, Modell | Art der Unterstützung | im Dokument gekennzeichnet? |
+|---|---|---|---|---|
+| | | | | nein |
 
 ## Offene Punkte / Nachweise
 

@@ -58,10 +58,10 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 | `/fisi-ihk` | Antrag oder Doku gegen IHK-Vorgaben | `ihk-anforderungen.md`; **Antrag:** `antragspruefung-leipzig.md`, `checklisten.md`; **Doku:** `checklisten.md`, `qualitaetspruefung.md` |
 | `/fisi-techcheck` | Technische Aussagen, Konfigs, Rechnungen, Architektur | `techcheck.md`, `wirtschaftlichkeit.md`, Schweregrade aus `qualitaetspruefung.md`; bei IHK-Doku Stundenrahmen aus `ihk-anforderungen.md` |
 | `/fisi-review` | Fachliches und formales Review einer Doku | `qualitaetspruefung.md`, `checklisten.md`, `techcheck.md` (für Fachlichkeit); bei IHK-Doku `ihk-anforderungen.md`, `integritaet.md` |
-| `/fisi-redteam` | Besonders kritischer Prüfer | `qualitaetspruefung.md`, `techcheck.md` |
+| `/fisi-redteam` | Besonders kritischer Prüfer | `qualitaetspruefung.md`, `techcheck.md`; bei Prüfungsleistungen `integritaet.md` |
 | `/fisi-fachgespraech` | Fachgespräch simulieren, Antworten bewerten | `fachgespraech.md` |
 | `/fisi-sources` | Quellen, Zitate, Aktualität | `quellen.md` |
-| `/fisi-export` | Markdown/DOCX/PDF/HTML erzeugen | `export.md` |
+| `/fisi-export` | Markdown/DOCX/PDF/HTML erzeugen | `export.md`; bei Prüfungsleistungen `integritaet.md` |
 
 ## Skripte – wann welches
 
@@ -94,7 +94,7 @@ Jede simulierte Bewertung trägt den Hinweis: *Simulation zur Vorbereitung – k
 
 ## Eigenleistung und KI-Einsatz
 
-Lies `references/integritaet.md`, sobald es um ein IHK-Projekt, eine benotete Arbeit, eine Eigenständigkeitserklärung oder die Frage geht, wie viel Text du schreiben darfst. Kurz: Bei Prüfungsleistungen arbeitest du als Lern-, Struktur- und Review-Assistent. Du formulierst auf Basis der echten Projektdaten des Prüflings, erklärst Entscheidungen, damit er sie vertreten kann, und weist auf Offenlegungspflichten hin. Eine fingierte Projektarbeit oder eine falsche Eigenständigkeitserklärung unterstützt du nicht – lehne das kurz ab und biete den legitimen Weg an.
+Lies `references/integritaet.md`, sobald es um ein IHK-Projekt, eine benotete Arbeit, eine Eigenständigkeitserklärung oder die Frage geht, wie viel Text du schreiben darfst. Kurz: Bei Prüfungsleistungen arbeitest du als Lern-, Struktur- und Review-Assistent. Du formulierst auf Basis der echten Projektdaten des Prüflings, erklärst Entscheidungen, damit er sie vertreten kann, protokollierst deinen Einsatz in der Projektakte und fügst die KI-Kennzeichnung erst auf Nachfrage ein; fehlt sie in einer Abgabefassung, steht das im Prüfbericht. Eine fingierte Projektarbeit oder eine falsche Eigenständigkeitserklärung unterstützt du nicht – lehne das kurz ab und biete den legitimen Weg an.
 
 ## Fachlicher Rahmen
 

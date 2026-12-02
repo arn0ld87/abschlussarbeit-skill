@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2 – 2026-12-02
+Anlass: Redteam vom 02.12.2026 (`../REDTEAM-BEFUNDE.md`, R1 bis R6). Nur Regeltexte.
+- KI-Kennzeichnung: Der Skill schreibt sie nicht mehr ungefragt in den Text. Er protokolliert seinen Einsatz in der Projektakte (neuer Abschnitt „KI-Einsatz“) und fragt einmal, bei Review, IHK-Prüfung oder vor dem Export. Neu: Prüfpunkt „KI-Kennzeichnung“ in `qualitaetspruefung.md`, Zeile in der Doku-Checkliste; fehlt die Kennzeichnung bei bekanntem Einsatz in einer Abgabefassung, ist das KRITISCH (IHK zu Leipzig, L-KI).
+- Faktenbasis: Ergebnisse, Messwerte und Zeiten aus einer bloßen Aussage (ANGABE) stehen im Text immer mit `[[NACHWEIS: …]]` und in der Liste „Offene Nachweise“. BELEGT setzt nur der Prüfling.
+- Übungsarbeiten: angenommene Werte nur mit dauerhafter Kennzeichnung im Kopf, in der Fußzeile jeder Seite und an der Zahl selbst; die Kennzeichnung wird nicht entfernt.
+- Neu geregelt: kein nachträgliches Rekonstruieren von Projekttagebuch und Zeitnachweis; Beispielwerte aus `examples/` wandern nicht in echte Arbeiten. Korrigiert: Eine Rechtschreibkorrektur ändert den Text und zählt als KI-Einsatz.
+
 ## 1.2.1 – 2026-12-02
 Anlass: Audit vom 02.12.2026 (`../SKILL-AUDIT.md`), Wellen 0 und 1 des Umsetzungsplans. Nur Skripte und Paketbau; Regeltexte unverändert.
 - `export.sh`: keine doppelten Kapitelnummern mehr („1 1 Einleitung“) – Pandoc nummeriert nur noch mit `NUMBER_SECTIONS=1`. Mermaid-Zweig repariert (die Bedingung rief die nicht vorhandene Option `pandoc --list-filters` auf und war immer falsch). Vorhandene Ausgabedatei wird nicht mehr überschrieben (Exit 2, `FORCE=1` ersetzt). Neu: `TEXBIN`.
