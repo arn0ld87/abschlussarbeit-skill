@@ -741,5 +741,115 @@ class RedteamSkripte(unittest.TestCase):
             self.assertEqual(p.returncode, 2, "FORCE=0 ersetzt nicht")
 
 
+class Referenzen(unittest.TestCase):
+    """Welle 2: Die Referenzen widersprechen sich nicht und folgen den Merkblättern (Abruf 02.12.2026)."""
+
+    REF = ROOT / "references"
+
+    def lies(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def zeile(self, rel, anfang):
+        treffer = [l for l in self.lies(rel).splitlines() if l.startswith(anfang)]
+        self.assertEqual(len(treffer), 1, f"{rel}: genau eine Zeile mit {anfang!r} erwartet")
+        return treffer[0]
+
+    def test_zahlen_nur_in_ihk_anforderungen(self):
+        # 40 h (VO § 20) sind bewusst ausgenommen: Sie stehen als Rahmen in Katalog und Beispielen.
+        muster = {
+            "Seitenumfang": r"\b(10|15|20|25) Seiten\b|\b15 ?(–|-|bis) ?(max\. )?25\b|12 dichte",
+            "Dateigröße": r"(?<![\d,])4 ?MB\b(?!/s)",
+            "Präsentationsdauer": r"\b13 ?(–|-|bis) ?15\b|\b15 ?min",
+            "Fristen": r"\b(01\.0[39]|31\.03|30\.09|15\.05|15\.11)\.",
+            "Zulassungshürde": r"\b30 Punkte",
+        }
+        import re
+        funde = []
+        dateien = [d for d in sorted(self.REF.glob("*.md")) if d.name != "ihk-anforderungen.md"] + [ROOT / "SKILL.md"]
+        for d in dateien:
+            for nr, z in enumerate(d.read_text(encoding="utf-8").splitlines(), 1):
+                for name, m in muster.items():
+                    if re.search(m, z):
+                        funde.append(f"{d.name}:{nr} {name}: {z[:80]}")
+        self.assertEqual(funde, [], "IHK-Zahlen gehören nur nach ihk-anforderungen.md")
+
+    def test_deckblatt_nennt_praktikumsbetrieb(self):
+        z = self.zeile("references/ihk-anforderungen.md", "| Deckblatt |")
+        for angabe in ("Projektthema", "Name und Vorname", "Prüflingsnummer", "Ausbildungsberuf",
+                       "Ausbildungsbetrieb und Praktikumsbetrieb", "Projektzeitraum"):
+            self.assertIn(angabe, z)
+        vorlage = self.lies("templates/ihk-projektdokumentation.md")
+        kopf = vorlage.split("---")[1]
+        for feld in ("title:", "author:", "pruefnummer:", "beruf:", "ausbildungsbetrieb:", "praktikumsbetrieb:", "projektzeitraum:"):
+            self.assertIn(feld, kopf)
+
+    def test_umschulung_praktikumsbetrieb_nicht_mehr_nv(self):
+        t = self.lies("references/ihk-anforderungen.md")
+        abschnitt = t.split("## 8a. Umschulung")[1].split("## 9.")[0]
+        self.assertNotIn("Ob Praktikumsbetrieb oder Bildungsträger", abschnitt)
+        self.assertIn("Umschüler tragen den Praktikumsbetrieb ein", abschnitt)
+
+    def test_anlagenregeln_und_meilensteine(self):
+        z = self.zeile("references/ihk-anforderungen.md", "| Anlagen |")
+        for teil in ("Anlagenverzeichnis", "fortlaufend nummeriert", "auf jede Anlage verwiesen"):
+            self.assertIn(teil, z)
+        self.assertTrue(z.rstrip().endswith("| V |"), "„darf maximal“ ist V, nicht V (soll)")
+        self.assertIn("Meilensteinen", self.zeile("references/ihk-anforderungen.md", "| Textteil: Inhalt |"))
+        vorlage = self.lies("templates/ihk-projektdokumentation.md")
+        self.assertIn("## Anlagenverzeichnis", vorlage)
+        self.assertIn("Meilensteine", vorlage)
+        self.assertIn("Anlagenverzeichnis", self.lies("references/checklisten.md"))
+
+    def test_status_soll_stellen(self):
+        t = self.lies("references/ihk-anforderungen.md")
+        self.assertIn("| V; Umfang V (soll) |", self.zeile("references/ihk-anforderungen.md", "| Kunden- und Administratordokumentation |"))
+        self.assertIn("V (soll)", self.zeile("references/ihk-anforderungen.md", "| Dauer |"))
+        self.assertNotIn("Präsentation max. 15 min", t)
+        self.assertIn("gilt als nicht erbracht (L-149)", t)
+        self.assertIn("0 Punkten bewertet (L-111)", t)
+
+    def test_nachweisziele_und_stand(self):
+        t = self.lies("references/ihk-anforderungen.md")
+        z = self.zeile("references/ihk-anforderungen.md", "| Nachweisziele |")
+        for nr in range(1, 7):
+            self.assertIn(f"({nr})", z)
+        self.assertIn("Schwachstellen", z)
+        self.assertIn("Recherchestand: 02.12.2026", t)
+        self.assertNotIn("http", t, "URLs stehen in research/quellen.md")
+        q = self.lies("research/quellen.md")
+        self.assertIn("mb-04-149", q)
+        self.assertIn("FAQ Hilfsmittel in der Prüfung", q)
+
+    def test_widerspruchsstellen_behoben(self):
+        c = self.lies("references/checklisten.md")
+        self.assertNotIn("Kennzeichnung ergänzt", c)
+        self.assertIn("[V] Inhaltsverzeichnis auf gesondertem Blatt", c)
+        self.assertNotIn("(Anhang)", c)
+        self.assertNotIn("Anhang (Kundendoku", self.lies("references/dokumentarten.md"))
+        q = self.lies("references/qualitaetspruefung.md")
+        self.assertEqual(q.count("Projektantrag"), 1, "Projektantrag nur noch im Geltungsbereich")
+        a = self.lies("references/antragspruefung-leipzig.md")
+        self.assertNotIn("wird nicht mehr abgelehnt", a)
+        zeilen = a.splitlines()
+        i = [n for n, l in enumerate(zeilen) if l[:3] in ("1. ", "2. ", "3. ", "4. ", "5. ") and "**" in l[:6]]
+        letzte5 = i[-5:]
+        self.assertEqual(letzte5, list(range(letzte5[0], letzte5[0] + 5)), "Ausgabeformat 1–5 zusammenhängend")
+        self.assertGreater(next(n for n, l in enumerate(zeilen) if l.startswith("**Profil:**")), letzte5[-1])
+        m = self.lies("references/modi.md")
+        self.assertIn("V, V (soll) oder P", m)
+        redteam = m.split("## /fisi-redteam")[1].split("## /fisi-fachgespraech")[0]
+        self.assertIn("Ist das Dokument ein Projektantrag", redteam)
+
+    def test_export_md_verspricht_nichts_falsches(self):
+        e = self.lies("references/export.md")
+        self.assertNotIn("passend zu den Layoutvorgaben", e)
+        self.assertNotIn("--lof", e)
+        self.assertIn("Was der Export nicht leistet", e)
+        skript = self.lies("scripts/export.sh")
+        import re
+        for var in set(re.findall(r"`([A-Z_]{3,})(?:=[^`]*)?`", e)):
+            self.assertIn(var, skript, f"export.md nennt {var}, das Skript kennt es nicht")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

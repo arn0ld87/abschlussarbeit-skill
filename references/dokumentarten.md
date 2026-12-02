@@ -75,7 +75,7 @@ Ein Umbau macht aus derselben betrieblichen Situation ein Projekt mit Analyse, E
 
 ### B.3 Struktur Projektdokumentation (Vorlage `templates/ihk-projektdokumentation.md`)
 
-1 Einleitung (Projektumfeld, Projektziel, Begründung, Schnittstellen, Abgrenzung) · 2 Projektplanung (Phasen, Ressourcen, Entwicklungs-/Vorgehensmodell) · 3 Analysephase (Ist-Analyse, Wirtschaftlichkeit/Amortisation, Anforderungen) · 4 Entwurf/Soll-Konzept (Alternativen, Nutzwertanalyse, Zielplattform, Architektur/Netzplan) · 5 Umsetzung · 6 Test/Qualitätssicherung · 7 Einführung/Übergabe (inkl. Schulung, Doku) · 8 Fazit (Soll-Ist-Vergleich, Lessons Learned, Ausblick) · Anhang (Kundendoku/Admindoku, Konfigs, Tests, Glossar) · Quellen · Erklärung.
+1 Einleitung (Projektumfeld, Projektziel, Begründung, Schnittstellen, Abgrenzung) · 2 Projektplanung (Phasen, Ressourcen, Entwicklungs-/Vorgehensmodell) · 3 Analysephase (Ist-Analyse, Wirtschaftlichkeit/Amortisation, Anforderungen) · 4 Entwurf/Soll-Konzept (Alternativen, Nutzwertanalyse, Zielplattform, Architektur/Netzplan) · 5 Umsetzung · 6 Test/Qualitätssicherung · 7 Einführung/Übergabe (inkl. Schulung, Doku) · 8 Fazit (Soll-Ist-Vergleich, Lessons Learned, Ausblick) · danach Quellenverzeichnis mit Hilfsmitteln · Glossar und Abkürzungen · Anlagen (Konfigurationsauszüge, Testprotokolle) · Kundendokumentation · Administratordokumentation (eigene Teile, keine Anlagen). Reihenfolge der gesamten PDF und der Ort der persönlichen Erklärung (Nachweisformular, vorn) stehen in `ihk-anforderungen.md` §4 und §5.
 
 ### B.4 Qualitätsregeln
 

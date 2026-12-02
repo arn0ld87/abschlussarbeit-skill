@@ -1,11 +1,10 @@
 # Prüfchecklisten
 
-Formale Zahlenwerte (Stunden, Seiten, Fristen, Minuten) nicht hier, sondern aus `ihk-anforderungen.md` mit Status übernehmen. Kennzeichnung: **[V]** = durch verifizierte Vorgabe gedeckt (siehe Referenz), **[E]** = Empfehlung/bewährte Praxis.
+Formale Zahlenwerte (Stunden, Seiten, Fristen, Minuten) nicht hier, sondern aus `ihk-anforderungen.md` mit Status übernehmen. Kennzeichnung: **[V]** = durch verifizierte Vorgabe gedeckt (siehe Referenz), **[E]** = Empfehlung/bewährte Praxis. **[P-A]** / **[P-H]** = Prüferpraxis Leipzig (Ablehnungsgrund / Hinweis), Katalog und Textbausteine in `antragspruefung-leipzig.md`.
 
 ## Projektantrag (IHK)
 
 - [ ] [V] Mindestinhalt nach VO § 20: Ausgangssituation, Projektziel, Zeitplanung
-Kennzeichnung ergänzt: **[P-A]** / **[P-H]** = Prüferpraxis Leipzig (Ablehnungsgrund / Hinweis), Katalog und Textbausteine in `antragspruefung-leipzig.md`.
 - [ ] [V/NV] Alle Felder des Portalformulars ausgefüllt (Pflicht ist V, die Feldliste selbst ist NV – vom Prüfling aus dem Portal holen); kein Feld leer (z. B. Anlagen)
 - [ ] [P-H] Projekttitel passt zum Projektziel; nennt Problem/Ziel, nicht nur Produkt
 - [ ] [P-H] Durchführungszeitraum passt zum Stundenumfang
@@ -34,15 +33,20 @@ Kennzeichnung ergänzt: **[P-A]** / **[P-H]** = Prüferpraxis Leipzig (Ablehnung
 
 Formales
 - [ ] [V] Umfang innerhalb der Vorgabe (Zählweise beachten: inkl./exkl. Anlagen)
-- [ ] [V] Deckblatt mit den geforderten Angaben
+- [ ] [V] Deckblatt mit den sechs Angaben aus `ihk-anforderungen.md` §4 (Ausbildungsbetrieb und Praktikumsbetrieb)
 - [ ] [V] Persönliche Erklärung/Eigenständigkeitserklärung, falls gefordert, unterschrieben
 - [ ] [V] KI-Einsatz an jeder Einsatzstelle mit Bezugsquelle und Verwendungsdatum ausgewiesen und im Literaturverzeichnis als „Hilfsmittel“ aufgeführt (IHK zu Leipzig, L-KI; Prüfpunkt in `qualitaetspruefung.md`)
-- [ ] [E] Inhalts-, Abbildungs-, Tabellen-, Abkürzungs-, Quellenverzeichnis
-- [ ] [E] Nummerierte Überschriften, Seitenzahlen, Kopf-/Fußzeile
+- [ ] [V] Inhaltsverzeichnis auf gesondertem Blatt
+- [ ] [V] Literaturverzeichnis/Quellenangabe und Glossar; Abkürzungsverzeichnis, falls sinnvoll
+- [ ] [E] Abbildungs- und Tabellenverzeichnis
+- [ ] [V] Anlagen: Anlagenverzeichnis, fortlaufend nummeriert, im Textteil auf jede Anlage verwiesen; Verweise auch im Ausdruck nachvollziehbar (nicht nur als Link)
+- [ ] [V] Fortlaufende Seitenzahlen, Deckblatt ist Seite 1; Reihenfolge der Teile wie in `ihk-anforderungen.md` §4
+- [ ] [E] Nummerierte Überschriften, Kopf-/Fußzeile
 - [ ] [E] Alle Abbildungen/Tabellen beschriftet und im Text referenziert
 - [ ] [V] Abgabeformat/-weg (z. B. PDF, Upload) eingehalten
 
 Inhalt
+- [ ] [V] Textteil enthält Problemstellung, zeitliche Ablaufplanung mit Meilensteinen, Prozessschritte und Ergebnisse, Zusammenfassung (L-149 Nr. 5)
 - [ ] [E] Projektumfeld, Ziel, Begründung, Abgrenzung
 - [ ] [E] Ist-Analyse mit Fakten
 - [ ] [E] Anforderungen (Muss/Kann), messbar
@@ -50,7 +54,8 @@ Inhalt
 - [ ] [E] Wirtschaftlichkeit/Amortisation nachvollziehbar und korrekt
 - [ ] [E] Umsetzung zeigt eigene Arbeit und Entscheidungen im Detail, keine kopierte Herstelleranleitung
 - [ ] [E] Tests mit Anforderungsbezug und Nachweisen
-- [ ] [E] Übergabe/Abnahme, Kunden- bzw. Admindoku (Anhang)
+- [ ] [E] Übergabe/Abnahme
+- [ ] [V] Kunden- und Administratordokumentation als eigene Teile mit eigener Seitenzählung ab 1 (Kundendokumentation entfällt nur bei rein technischem Projekt ohne Benutzer, mit Begründung)
 - [ ] [E] Soll-Ist-Vergleich (Zeit, Kosten, Ziele) mit Begründung der Abweichungen
 - [ ] [E] Fazit ehrlich, Ausblick realistisch
 - [ ] [E] Abweichungen vom genehmigten Antrag erklärt
@@ -58,7 +63,7 @@ Inhalt
 
 ## Präsentation
 
-- [ ] [V] Dauer gemäß Vorgabe eingeplant (Probe mit Stoppuhr)
+- [ ] [V (soll)] Dauer gemäß Vorgabe eingeplant (Probe mit Stoppuhr)
 - [ ] [V] Zielgruppe bzw. Rolle des Prüfungsausschusses (Kunde, Geschäftsleitung, Projektteam …) vor der Präsentation angegeben und die Präsentation darauf zugeschnitten
 - [ ] [V] Keine erneute Verlaufsbeschreibung: Projektumfeld, fachliche Entscheidungen und Handlungen, Ergebnis
 - [ ] [P-H] Nur Laptop als Gerät, kein Internet/WLAN, Demos als Aufzeichnung

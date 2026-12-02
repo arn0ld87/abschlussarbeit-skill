@@ -1,16 +1,23 @@
 ---
 title: "[[OFFEN: Projekttitel wie im genehmigten Antrag]]"
 subtitle: "Dokumentation zur betrieblichen Projektarbeit – Fachinformatiker/-in Systemintegration"
-author: "[[OFFEN: Name, Prüflingsnummer]]"
+author: "[[OFFEN: Name, Vorname]]"
+pruefnummer: "[[OFFEN: Prüflingsnummer]]"
+beruf: "Fachinformatiker/-in Systemintegration"
+ausbildungsbetrieb: "[[OFFEN: Ausbildungsbetrieb; bei Umschulung klären, ob der Bildungsträger hier steht]]"
+praktikumsbetrieb: "[[OFFEN: Praktikumsbetrieb; entfällt, wenn es keinen gibt]]"
+projektzeitraum: "[[OFFEN: TT.MM.JJJJ bis TT.MM.JJJJ]]"
 date: "[[OFFEN: Abgabedatum]]"
 lang: de-DE
 ---
 
 <!--
 IHK zu Leipzig (L-149, Stand 08/2026 – references/ihk-anforderungen.md Abschnitt 4):
-Deckblatt = Seite 1 mit Thema, Name, Prüflingsnummer, Ausbildungsberuf, Ausbildungsbetrieb, Projektzeitraum.
+Deckblatt = Seite 1 mit sechs Angaben: Projektthema, Name und Vorname, Prüflingsnummer, Ausbildungsberuf,
+Ausbildungsbetrieb und Praktikumsbetrieb, Projektzeitraum (Felder oben im Front-Matter).
 Reihenfolge der PDF: Deckblatt → Inhaltsverzeichnis (eigenes Blatt) → Projektantrag (Webversion + Screenshot Genehmigungsstatus)
-→ Nachweisblatt mit Zeitnachweis → Textteil (15–25 S.) → Literatur/Hilfsmittel/Glossar/Abkürzungen → Anlagen (max. 20 S.)
+→ Nachweisblatt mit Zeitnachweis → Textteil (15–25 S.) → Literatur/Hilfsmittel/Glossar/Abkürzungen → Anlagen (max. 20 S.,
+mit Anlagenverzeichnis, fortlaufend nummeriert, jede Anlage im Textteil genannt)
 → Kundendokumentation und Administratordokumentation (je max. 10 S., eigene Seitenzählung).
 Layout: 11 pt, 1,5-zeilig, Blocksatz, einseitig, A4. Abgabe: eine PDF, max. 4 MB.
 -->
@@ -57,6 +64,14 @@ Tabelle 1: Geplante Projektphasen
 ## 2.3 Vorgehensmodell
 [[OFFEN: z. B. Wasserfall/Phasenmodell – Begründung in 2–3 Sätzen]]
 
+## 2.4 Zeitliche Ablaufplanung und Meilensteine
+<!-- L-149 Nr. 5b verlangt die zeitliche Ablaufplanung mit Meilensteinen. Meilenstein = prüfbares Zwischenergebnis mit Termin. -->
+Tabelle 2: Meilensteine
+
+| Nr | Meilenstein (prüfbares Ergebnis) | geplant am | erreicht am |
+|---|---|---|---|
+| M1 | [[OFFEN]] | | |
+
 # 3 Analysephase
 
 ## 3.1 Ist-Analyse
@@ -94,7 +109,7 @@ Tabelle 1: Geplante Projektphasen
 
 # 8 Fazit
 ## 8.1 Soll-Ist-Vergleich
-Tabelle 2: Soll-Ist-Vergleich der Projektzeit
+Tabelle 3: Soll-Ist-Vergleich der Projektzeit
 
 | Phase | geplant (h) | tatsächlich (h) | Differenz | Begründung |
 |---|---|---|---|---|
@@ -110,13 +125,22 @@ Tabelle 2: Soll-Ist-Vergleich der Projektzeit
 # Glossar und Abkürzungsverzeichnis
 
 # Anlagen
-<!-- max. 20 Seiten, davon max. 3 Seiten Quellcode (L-149). A1 Testprotokoll · A2 Konfigurationsauszüge (geschwärzt) · A3 Netzplan groß · … -->
+<!-- max. 20 Seiten, davon max. 3 Seiten Quellcode als Auszug (L-149). Jede Anlage steht im Verzeichnis, ist fortlaufend nummeriert
+     und wird im Textteil genannt („siehe Anlage A1“), sodass der Verweis auch im Ausdruck auffindbar ist. -->
+
+## Anlagenverzeichnis
+Tabelle 4: Anlagenverzeichnis
+
+| Nr | Anlage | Verweis im Textteil (Kapitel) |
+|---|---|---|
+| A1 | [[OFFEN: z. B. Testprotokoll]] | [[OFFEN]] |
+| A2 | [[OFFEN: z. B. Konfigurationsauszüge, geschwärzt]] | [[OFFEN]] |
 
 # Kundendokumentation
-<!-- Eigener Teil, eigene Seitenzählung ab 1, max. 10 Seiten (L-149). Vorlage: templates/kunden-dokumentation.md.
+<!-- Eigener Teil, eigene Seitenzählung ab 1, soll 10 Seiten einschließlich Anlagen nicht überschreiten (L-149). Vorlage: templates/kunden-dokumentation.md.
      Entfällt nur bei rein technischem Projekt ohne Benutzer – dann hier begründen. -->
 
 # Administratordokumentation
-<!-- Eigener Teil, eigene Seitenzählung ab 1, max. 10 Seiten (L-149). Vorlage: templates/admin-dokumentation.md -->
+<!-- Eigener Teil, eigene Seitenzählung ab 1, soll 10 Seiten einschließlich Anlagen nicht überschreiten (L-149). Vorlage: templates/admin-dokumentation.md -->
 
 <!-- Die persönliche Erklärung steckt in Leipzig im Nachweisformular (L-NW), das vorn eingefügt wird. Wortlaut nie frei formulieren. -->

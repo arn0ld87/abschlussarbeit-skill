@@ -35,7 +35,7 @@ Alle Modi lesen zuerst die `projektakte.md` des Nutzers, falls vorhanden, und er
 
 **Ziel:** Antrag oder Dokumentation gegen die verifizierten Anforderungen prüfen.
 
-1. `ihk-anforderungen.md` laden. Nur Kriterien mit Status V oder V (soll) als Prüfmaßstab verwenden; E als Empfehlung, NV und A nur als Hinweis.
+1. `ihk-anforderungen.md` laden. Nur Kriterien mit Status V, V (soll) oder P (P-A/P-H, Prüferpraxis beim Antrag) als Prüfmaßstab verwenden; E als Empfehlung, NV und A nur als Hinweis.
 2. Fragen, ob es betriebs-/schulspezifische oder neuere IHK-Vorgaben gibt (z. B. aktuelles Merkblatt, Antragsformular im Portal). Wenn ja: diese vorrangig.
 3. Antrag: zuerst `python3 scripts/check_antrag.py <datei>` (Stundensummen, Rahmen, Pufferzeile, Themenabdeckung, Präsentationsmittel). Die Datei darf `.md`, `.docx`, `.odt` oder `.pdf` (mit Textebene) sein; bei konvertierten Formaten die Warnung weitergeben (Tabellen/Layout können fehlen), bei Exit 2 den Fehler melden statt zu überspringen. Exit 0 ist kein „bestanden“. Gilt der Antrag für einen anderen Beruf oder eine andere Kammer: `--max-stunden` setzen und Leipziger Maßstäbe als nicht übertragbar kennzeichnen. Dann `antragspruefung-leipzig.md` laden und den Antrag Feld für Feld gegen den Beanstandungskatalog (P-A / P-H) prüfen, ergänzt um die Checkliste „Projektantrag“ aus `checklisten.md`. Besonders: Projektgegenstand verständlich? Mengengerüst, Abgrenzung, Schnittstellen? Intern/extern? Alternativen? Wirtschaftlichkeit angekündigt? Test-, Admin- und Kundendoku im Zeitplan? Summen korrekt, eine Gesamtsumme? Eigenleistung klar? Typische Schwächen aus `dokumentarten.md` B.2. Fragt der Nutzer nach dem Puffer, die Antwort im Abschnitt „Zeitplan und Puffer“ der Datei verwenden.
 4. Dokumentation: Checkliste „Projektdokumentation“. `check_doc.py` laufen lassen (Umfang, Struktur, Platzhalter). Prüfpunkt „KI-Kennzeichnung“ aus `qualitaetspruefung.md` anwenden.
@@ -86,6 +86,8 @@ Suche gezielt nach:
 
 Ausgabe: Berichtsformat aus `qualitaetspruefung.md`, die Befundtabellen um die Spalte „Prüferfrage“ ergänzt (welche Frage der Befund im Fachgespräch auslösen würde). Zum Schluss: „Die drei Fragen, vor denen Sie sich am meisten fürchten sollten“.
 
+Ist das Dokument ein Projektantrag: Format und Stufen (P-A, P-H, E) aus `antragspruefung-leipzig.md`; keine Schweregrade, keine Rubrik, keine Prozentangabe. Die Spalte „Prüferfrage“ kommt zur Antragstabelle hinzu.
+
 ## /fisi-fachgespraech
 
 **Ziel:** Realistische Simulation mit Lerneffekt.
@@ -104,4 +106,4 @@ Ablauf, Status je Quelle, Zitiermuster und Ausgabeformat in `quellen.md`. Jede Q
 
 ## /fisi-export
 
-Ablauf in `export.md`. Eingabe ist Markdown; `scripts/export.sh <datei.md> docx|pdf|html` schreibt neben die Quelldatei (die Quelle wird nie überschrieben). Vor dem Export einer Prüfungsleistung einmal fragen, ob die KI-Kennzeichnung jetzt eingefügt werden soll, wenn die Projektakte KI-Einsatz verzeichnet und das Dokument keine Kennzeichnung enthält (`integritaet.md`, „Kennzeichnung“); bei Nein ohne weitere Nachfrage exportieren und den Punkt in der Ausgabe als offen nennen. Vor dem Export `check_doc.py`; offene Platzhalter melden und fragen, ob trotzdem exportiert werden soll (Entwurf) – im Dokument bleiben sie sichtbar. Nach dem Export prüfen, dass die Ausgabedatei existiert, und fehlende Werkzeuge (Pandoc, LuaLaTeX, mermaid-cli) benennen statt still ein anderes Format zu liefern. Die Leipziger Abgabe-PDF (Reihenfolge, Kunden-/Admindoku mit eigener Seitenzählung, ≤ 4 MB) setzt der Nutzer aus Einzelteilen zusammen; das ausdrücklich sagen.
+Ablauf in `export.md`. Eingabe ist Markdown; `scripts/export.sh <datei.md> docx|pdf|html` schreibt neben die Quelldatei (die Quelle wird nie überschrieben). Vor dem Export einer Prüfungsleistung einmal fragen, ob die KI-Kennzeichnung jetzt eingefügt werden soll, wenn die Projektakte KI-Einsatz verzeichnet und das Dokument keine Kennzeichnung enthält (`integritaet.md`, „Kennzeichnung“); bei Nein ohne weitere Nachfrage exportieren und den Punkt in der Ausgabe als offen nennen. Vor dem Export `check_doc.py`; offene Platzhalter melden und fragen, ob trotzdem exportiert werden soll (Entwurf) – im Dokument bleiben sie sichtbar. Nach dem Export prüfen, dass die Ausgabedatei existiert, und fehlende Werkzeuge (Pandoc, LuaLaTeX, mermaid-cli) benennen statt still ein anderes Format zu liefern. Die Leipziger Abgabe-PDF (Reihenfolge, Kunden-/Admindoku mit eigener Seitenzählung, Dateigröße nach `ihk-anforderungen.md` §4) setzt der Nutzer aus Einzelteilen zusammen; das ausdrücklich sagen.

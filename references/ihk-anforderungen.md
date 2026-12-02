@@ -1,7 +1,7 @@
 # IHK-Anforderungen – Abschlussprüfung Teil 2 FISI (IHK zu Leipzig)
 
-**Recherchestand: 23.10.2026.** Rohrecherche mit Zitaten und URLs: `research/ihk-recherche-2026-10-23.md`.
-Vor jeder Prüfung mit Abgabebezug: Fragen, ob dem Prüfling neuere Unterlagen vorliegen (Genehmigungsbescheid, aktuelles Merkblatt). Im Zweifel gilt: **Genehmigungsbescheid > aktuelles IHK-Merkblatt > diese Datei.** Berufsschule, Bildungsträger oder Betrieb stehen nicht in dieser Rangfolge: Abweichende Angaben von dort (z. B. andere Seitenzahl, Schriftgröße) betreffen meist eigene Schularbeiten oder beruhen auf älteren Fassungen – Widerspruch benennen, klären lassen, für die IHK-Abgabe die IHK-Vorgabe anwenden. Ist der Stand älter als 12 Monate, bei Internetzugang die Quellen L-149, L-111, L-KI neu abrufen und diese Datei aktualisieren.
+**Recherchestand: 02.12.2026** (VO § 20, L-149, L-111, L-TK und L-KI an diesem Tag neu abgerufen; übrige Quellen Stand 23.10.2026). Quellentabelle mit URLs und offene Punkte: `research/quellen.md`; Rohrecherche: `research/ihk-recherche-2026-10-23.md`.
+Vor jeder Prüfung mit Abgabebezug: Fragen, ob dem Prüfling neuere Unterlagen vorliegen (Genehmigungsbescheid, aktuelles Merkblatt). Im Zweifel gilt: **Genehmigungsbescheid > aktuelles IHK-Merkblatt > diese Datei.** Berufsschule, Bildungsträger oder Betrieb stehen nicht in dieser Rangfolge: Abweichende Angaben von dort (z. B. andere Seitenzahl, Schriftgröße) betreffen meist eigene Schularbeiten oder beruhen auf älteren Fassungen – Widerspruch benennen, klären lassen, für die IHK-Abgabe die IHK-Vorgabe anwenden. Ist der Stand älter als 12 Monate, bei Internetzugang die Quellen L-149, L-111, L-KI neu abrufen (URLs in `research/quellen.md`) und diese Datei aktualisieren.
 
 **Geltungsbereich:** Fachinformatiker/-in Systemintegration (FIAusbV 2020), IHK zu Leipzig. Alle Zahlen, Fristen und Maßstäbe unten gelten nur dafür. Für andere Berufe oder Kammern nicht übernehmen; als NV kennzeichnen und Merkblatt oder Bescheid verlangen. Die 40 Stunden sind eine Obergrenze („höchstens“): Weniger ist kein Mangel.
 
@@ -16,20 +16,17 @@ Vor jeder Prüfung mit Abgabebezug: Fragen, ob dem Prüfling neuere Unterlagen v
 
 ## Quellen
 
-| Kürzel | Quelle | URL | Stand |
-|---|---|---|---|
-| VO | FIAusbV vom 28.02.2020, §§ 19–25 | https://www.gesetze-im-internet.de/fiausbv/BJNR025000020.html | abgerufen 23.10.2026 |
-| L-111 | IHK Leipzig, Merkblatt AP FISI 2020 (MB 04-111) | https://www.leipzig.ihk.de/mb-04-111/ | ohne Datum; Browser-Ausdruck vom Nutzer: `research/L-111-merkblatt-ausdruck.pdf` (Primärquelle für die Punkteverteilung) |
-| L-149 | IHK Leipzig, Abgabe der Projektdokumentation / Handreichung betriebliche Projektarbeit (MB 04-149) | https://www.leipzig.ihk.de/mb-04-149-abgabe-der-projektdokumentation/ | Stand 07.08.2026 |
-| L-TK | IHK Leipzig, Terminkette IT-Berufe (MB 04-21) | https://www.leipzig.ihk.de/mb-04-21-terminkette-it-berufe/ | ohne Jahreszahlen |
-| L-NW | IHK Leipzig, Nachweis über die Durchführung der betrieblichen Projektarbeit | https://www.leipzig.ihk.de/it-berufe-nachweis-ueber-die-durchfuehrung-der-betrieblichen-projektarbeit/ | abgerufen 23.10.2026 |
-| L-KI | IHK Leipzig, KI bei Prüfungsleistungen (MB 04-122) | https://www.leipzig.ihk.de/mb-04-122/ | März 2026 |
-| L-FISI | IHK Leipzig, Unterlagen FISI | https://www.leipzig.ihk.de/ (Unterlagen nach Beruf → Fachinformatiker/-in Systemintegration) | abgerufen 23.10.2026 |
-| Portal | Online-Projektantrag (Azubi-Infocenter) | https://projektantraege.gfi.ihk.de/ | Login, nicht eingesehen |
-| L-CL | IHK Leipzig, Checkliste Projektanträge mit Textbausteinen, Version 2.0 (interne Prüferhilfe, vom Nutzer bereitgestellt) | `research/L-CL-checkliste-textbausteine-v2.0.md` | ohne Datum; erwähnt PA-Beschluss vom 04.10.2021 |
-| BIBB | Umsetzungshilfe „Ausbildung gestalten“ IT-Berufe | https://www.bibb.de/dienst/publikationen/download/16661 | – |
-| DIHK-UE | DIHK-Umsetzungsempfehlung IT-Berufe | https://www.ihk-muenchen.de/Bildung/DiPa/Dokumente/4_IT-Berufe_DIHK-Umsetzungshilfe.pdf | Feb. 2023 |
-| DIHK-KI | DIHK-Handreichung KI und Projektarbeiten in den IT-Berufen | https://www.ihk.de/ (Handreichung KI und Projektarbeiten, PDF) | 11.11.2025 |
+Kürzel in dieser Datei (URLs und Abrufstand: `research/quellen.md`):
+
+- **VO** – FIAusbV vom 28.02.2020, §§ 19–25
+- **L-111** – IHK zu Leipzig, Merkblatt AP FISI 2020 (MB 04-111)
+- **L-149** – IHK zu Leipzig, Abgabe der Projektdokumentation (MB 04-149), Stand 07.08.2026
+- **L-TK** – IHK zu Leipzig, Terminkette IT-Berufe (MB 04-21)
+- **L-NW** – IHK zu Leipzig, Nachweis über die Durchführung der betrieblichen Projektarbeit
+- **L-KI** – IHK zu Leipzig, FAQ Hilfsmittel in der Prüfung (MB 04-122), Stand März 2026; die KI-Regel steht dort als Exkurs am Ende
+- **L-FISI** – IHK zu Leipzig, Unterlagen FISI · **Portal** – Online-Projektantrag (nicht eingesehen)
+- **L-CL** – IHK zu Leipzig, Checkliste Projektanträge mit Textbausteinen, Version 2.0 (interne Prüferhilfe, vom Nutzer bereitgestellt)
+- **BIBB**, **DIHK-UE**, **DIHK-KI** – Umsetzungshilfen und Handreichung (Empfehlungen)
 
 ## 1. Prüfungsstruktur (VO §§ 19–25) – V
 
@@ -55,6 +52,7 @@ Hinweis: L-111 verweist noch auf „Verordnung § 16“; maßgeblich sind §§ 2
 | Zeitplan eindeutig | Eine Gesamtsumme, rechnerisch korrekt; Teil-/Phasensummen müssen stimmen (Fehler = Hinweis) | P-H | L-CL |
 | Gesamtaufwand über Rahmen | Überschreitung des Stundenrahmens = Ablehnung | P-A | L-CL, VO § 20 |
 | Projektbeschreibung | Ausgangssituation, Projektziel, Zeitplanung; Genehmigung vor Beginn | V | VO § 20 |
+| Nachweisziele | Der Prüfling weist nach, dass er (1) auftragsbezogene Anforderungen analysieren, (2) Lösungsalternativen unter Berücksichtigung technischer, wirtschaftlicher und qualitativer Aspekte vorschlagen, (3) Systemänderungen und -erweiterungen durchführen und übergeben, (4) IT-Systeme einführen und pflegen, (5) Schwachstellen von IT-Systemen analysieren und Schutzmaßnahmen vorschlagen und umsetzen sowie (6) Projekte der Systemintegration anforderungsgerecht dokumentieren kann. Sicherheit (Nr. 5) und der Variantenvergleich (Nr. 2) sind damit Nachweisziele, keine Kür | V | VO § 20 Abs. 2 |
 | Realprojekt | Reales betriebliches Projekt, nicht fiktiv; keine Aufgaben, die Ungelernte nach kurzer Einweisung erledigen könnten | V | L-FISI |
 
 ## 3. Projektantrag
@@ -86,16 +84,19 @@ Hinweis: L-111 verweist noch auf „Verordnung § 16“; maßgeblich sind §§ 2
 
 | Punkt | Inhalt | Status |
 |---|---|---|
-| Textteil | 15 bis max. 25 Seiten, ohne Anlagen, Verzeichnisse, Kunden-/Admindoku | V (soll) |
-| Anlagen | max. 20 Seiten, davon max. 3 Seiten Quellcode | V (soll) |
-| Kunden- und Administratordokumentation | **beide** erforderlich, eigener Teil (nicht nur Anlage), je max. 10 Seiten inkl. Anlagen, eigene Seitenzählung ab 1; Kundendoku entfällt nur bei rein technischem Projekt ohne Benutzer – mit Begründung | V |
+| Textteil: Umfang | 15 bis max. 25 Seiten, ohne Anlagen, Verzeichnisse, Kunden-/Admindoku | V (soll) |
+| Textteil: Inhalt | Problemstellung (projektrelevanter Hintergrund); zeitliche Ablaufplanung mit Meilensteinen; Prozessschritte und erzielte Ergebnisse; zusammenfassende Darstellung des Ergebnisses. Die Untergliederung richtet sich nach den Erfordernissen | V |
+| Abbildungen und Tabellen | Was das Verständnis stützt, gehört in den Textteil; umfangreiche Darstellungen, die den Textfluss stören, in die Anlagen | V (soll) |
+| Anlagen | max. 20 Seiten, davon max. 3 Seiten Quellcode als Auszug; in einem Anlagenverzeichnis aufgeführt; fortlaufend nummeriert; im Textteil wird auf jede Anlage verwiesen | V |
+| Verweise | Verweise auf Anlagen und andere Stellen müssen auch im Ausdruck nachvollziehbar sein, nicht nur als Link | V |
+| Kunden- und Administratordokumentation | **beide** erforderlich, eigener Teil (nicht nur Anlage), eigene Seitenzählung ab 1; Kundendoku entfällt nur bei rein technischem Projekt ohne Benutzer – mit Begründung. Umfang: je höchstens 10 Seiten einschließlich Anlagen („sollte … nicht überschreiten“) | V; Umfang V (soll) |
 | Layout | 11 pt, Zeilenabstand 1,5, einseitig, Deutsch, DIN A4, Blocksatz, fortlaufende Seitenzahlen, Deckblatt = Seite 1 | V |
 | Schriftart | nicht vorgegeben | – |
 | Ränder | 2,5 cm l/r, oben/unten mind. 1,5 cm (nur alte Fassung) | NV |
-| Deckblatt | Thema, Name, Prüflingsnummer, Ausbildungsberuf, Ausbildungsbetrieb, Projektzeitraum | V |
+| Deckblatt | Sechs Angaben: Projektthema, Name und Vorname, Prüflingsnummer, Ausbildungsberuf, Ausbildungsbetrieb und Praktikumsbetrieb, Projektzeitraum | V |
 | Inhaltsverzeichnis | auf gesondertem Blatt | V |
-| Reihenfolge | Deckblatt → Inhaltsverzeichnis → Projektantrag (Webversion + Screenshot des Genehmigungsstatus) → Nachweisblatt mit bestätigtem Zeitnachweis → Textteil → Literatur/Glossar/Abkürzungen → Anlagen → Kunden- und Administratordokumentation | V |
-| Abgabe | eine PDF-Datei, max. 4 MB, Upload im Azubi-Infocenter; Versäumnis ohne Grund → 0 Punkte | V |
+| Reihenfolge | Deckblatt → Inhaltsverzeichnis → Projektantrag (Webversion + Screenshot des Genehmigungsstatus) → Nachweisblatt mit bestätigtem Zeitnachweis → Textteil → Literaturverzeichnis/Quellenangabe → Glossar → Abkürzungsverzeichnis (falls sinnvoll) → Anlagen → Kunden- und Administratordokumentation | V |
+| Abgabe | eine PDF-Datei, max. 4 MB, Upload im Azubi-Infocenter. Ohne triftigen Grund nicht fristgerecht eingereicht → Prüfungsleistung gilt als nicht erbracht (L-149) und wird mit 0 Punkten bewertet (L-111); Wiederholung mit neuer Aufgabenstellung möglich | V |
 
 Ältere/abweichende Seitenangaben (nicht maßgeblich): alte Leipziger Fassung 10–20 Seiten; BIBB 10–15 Seiten als Üblichkeit (E); IHK Berlin 15 + 17 Seiten (A).
 
@@ -121,7 +122,7 @@ Praktische Umsetzung im Skill: siehe `integritaet.md` → Abschnitt „Kennzeich
 |---|---|---|---|
 | Gewichtung im Prüfungsbereich | Dokumentation 50 %, Präsentation + Fachgespräch 50 % | V | VO § 20 Abs. 4 |
 | Aufteilung laut Merkblatt | Doku 50 / Präsentation 25 / Fachgespräch 25 | V | L-111 |
-| Dauer | Präsentation + Fachgespräch max. 30 min; Präsentation max. 15 min | V | VO § 20 Abs. 3 |
+| Dauer | Präsentation + Fachgespräch zusammen höchstens 30 min (V); die Präsentation „soll höchstens 15 Minuten dauern“ (V (soll)) | V; Präsentationsdauer V (soll) | VO § 20 Abs. 3 |
 | Präsentationsdauer Leipzig | 13–15 min | V | L-111 |
 | Fachgespräch | mind. 15 min | E | DIHK-UE |
 | Doku-Kriterien (Summe 60) | **Ist-/Sollanalyse (10):** Projektziele/-aufgaben 2, Projektumfeld 2, Projektschnittstellen (technisch, organisatorisch, personell) 3, Anforderungsanalyse 3 · **Projektplanung (10):** Variantenvergleich/Entscheidungsfindung 3, Wirtschaftlichkeit/Kosten-Nutzen-Analyse 4, Ressourcen- und Ablaufplanung 3 · **Projektdurchführung (10):** Prozessschritte 3, fachlicher Hintergrund 4, Standards/Normen/Qualitätssicherung 2, Abweichungen/Anpassungen/Entscheidungen 1 · **Projektergebnisse (10):** Tests/Abnahme 6, Fazit (technisch, wirtschaftlich) 2, Ausblick 2 · **Kundendokumentation:** 10 · **Gestaltung (10):** inhaltliche Form (Struktur, fach- und normgerechte Darstellung) 5, äußere Form (Text/Tabellen/Grafiken, Rechtschreibung, Grammatik, Bindung) 5 | V | L-111 |
@@ -144,13 +145,8 @@ Keine landesweite Vorgabe gefunden (NV): Das sächsische Lehrplanmaterial Fachin
 
 ## 8a. Umschulung
 
-Für Umschüler gelten dieselben Prüfungsanforderungen (VO). Ob Praktikumsbetrieb oder Bildungsträger als „Ausbildungsbetrieb“ auf Deckblatt/Nachweis erscheint und welche Termine gelten, ist NV → beim Bildungsträger bzw. der IHK erfragen. Das Projekt muss im realen Betrieb (meist Praktikumsbetrieb) stattfinden.
+Für Umschüler gelten dieselben Prüfungsanforderungen (VO). Das Deckblatt nennt nach L-149 „Ausbildungsbetrieb und Praktikumsbetrieb“: Umschüler tragen den Praktikumsbetrieb ein. Ob daneben der Bildungsträger als Ausbildungsbetrieb zu nennen ist, wer den Zeitnachweis bestätigt und welche Termine gelten, ist NV → beim Bildungsträger bzw. der IHK erfragen. Das Projekt muss im realen Betrieb (meist Praktikumsbetrieb) stattfinden.
 
-## 9. Offene Punkte (bei Gelegenheit klären)
+## 9. Offene Punkte
 
-1. Pflichtfelder des FISI-Antragsformulars im Portal.
-2. Rechtsgrundlage der 30-Punkte-Hürde.
-3. Präzisierung „Bezugsquelle“ bei KI-Kennzeichnung.
-4. Ränder, wer den Zeitnachweis bestätigt. (Doku-Zeitanteil geklärt: Begrenzung entfällt, siehe §2.)
-
-Ansprechpartnerin laut L-FISI für Rückfragen: IHK zu Leipzig, Bereich IT-Berufe (Kontakt auf der FISI-Seite).
+Liste der noch ungeklärten Fragen (Portal-Pflichtfelder, Rechtsgrundlage der 30-Punkte-Hürde, „Bezugsquelle“ bei KI, Ränder, Bestätigung des Zeitnachweises): `research/quellen.md`. Rückfragen: IHK zu Leipzig, Bereich IT-Berufe (Kontakt auf der FISI-Seite).

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.1 – 2026-12-02
+Anlass: Welle 2 des Umsetzungsplans. Die Referenzen widersprachen sich an sieben Stellen und lagen hinter den Merkblättern zurück. VO § 20, MB 04-149, MB 04-111, MB 04-21 und MB 04-122 am 02.12.2026 neu abgerufen.
+- `ihk-anforderungen.md`: Deckblatt nennt „Ausbildungsbetrieb und Praktikumsbetrieb“ (§8a ohne den NV-Vermerk dazu); Anlagen mit Verzeichnis, fortlaufender Nummer und Querverweis, Status V statt V (soll), weil das Merkblatt „darf maximal“ sagt; Inhalt des Textteils mit Meilensteinen; Verweise auch im Ausdruck nachvollziehbar; 10-Seiten-Regel der Kunden- und Administratordokumentation als V (soll); Präsentationsdauer aus der Verordnung als V (soll); „nicht erbracht“ (L-149) und „0 Punkte“ (L-111) je mit richtiger Fundstelle; die sechs Nachweisziele aus VO § 20 Abs. 2; L-KI mit richtigem Titel. Quellentabelle und offene Punkte liegen jetzt in `research/quellen.md`.
+- `checklisten.md`: verrutschten Satz in die Einleitung gezogen; Inhaltsverzeichnis, Literatur, Glossar, Anlagenregeln, Seitenzählung, Inhalt des Textteils sowie Kunden- und Administratordokumentation als eigene Teile sind [V]; Präsentationsdauer [V (soll)].
+- `dokumentarten.md` B.3: Reihenfolge wie in der Vorlage, Verweis auf `ihk-anforderungen.md` statt eigener Liste.
+- `qualitaetspruefung.md`: Regel für den Projektantrag gestrichen (der Geltungsbereich schließt ihn aus); die Zulassungshürde verweist auf die Referenz.
+- `antragspruefung-leipzig.md`: Der Schluss „nach dem dritten fehlerhaften Antrag wird nicht mehr abgelehnt“ ist entfernt (NV; belegt ist ein Nachbesserungsversuch). Ausgabeformat 1 bis 5 steht zusammen, „Profil“ dahinter.
+- `modi.md`: Prüfmaßstab nennt Status P; `/fisi-redteam` hat einen Antragszweig ohne Schweregrade.
+- `export.md`: sagt, was der Export nicht leistet (Zeilenabstand enger als anderthalbzeilig, kein Deckblatt, Inhaltsverzeichnis nicht auf eigenem Blatt, Reihenfolge der Teile). Am Skript ist nichts geändert; das folgt mit dem Typst-Export.
+- Vorlage `ihk-projektdokumentation.md`: Deckblattfelder im Front-Matter, Abschnitt Meilensteine, Anlagenverzeichnis.
+- Tests: Klasse `Referenzen` (8 Tests), darunter „IHK-Zahlen nur in `ihk-anforderungen.md`“ (Seiten, Dateigröße, Minuten, Fristen, Zulassungshürde; 40 h ausgenommen).
+- Noch nicht durch Evals belegt (S3, S7, S8, S9 stehen aus).
+
 ## 1.3.0 – 2026-12-02
 Anlass: Regeln aus acht Wissenschafts-Skills des Projektordners auf Deutsch und Ausbildungsniveau übertragen. Übernommen sind Vorgehen und Regeln in eigenen Worten, keine Texte.
 - `schreibstil.md` neu: Arbeitsfolge Aussage → Beleg → Aufbau → Rhythmus → Wörter; Dichteregel (nur Projektstoff); Beobachtung und Deutung trennen; Zeitform; Stimme des Prüflings aus einer Stilprobe; Muster nach Gruppen, kein Wort ist verboten. Der Rat „lieber 12 dichte Seiten“ ist entfallen, maßgeblich ist der Umfang aus `ihk-anforderungen.md`.

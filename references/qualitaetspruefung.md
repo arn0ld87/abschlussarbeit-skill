@@ -61,7 +61,7 @@ Bei IHK-Doku hilft das Leipziger Raster (L-111, Doku gesamt 60 Punkte, Details i
 | 12 Prüfungstauglichkeit | Tests/Abnahme (6), Fazit (2), Ausblick (2) |
 | 9/10 Sprache, Formalien | Gestaltung: inhaltliche Form (5), äußere Form inkl. Rechtschreibung/Grammatik (5) |
 
-Faustregel für den Schweregrad: Ein Befund in einem Kriterium mit hoher Punktzahl (Kundendokumentation 10, Tests/Abnahme 6, Wirtschaftlichkeit 4) ist eher HOCH als ein gleich großer Mangel in einem 1–2-Punkte-Kriterium. Unter 30 Punkten in der Doku entfällt die Zulassung zum Fachgespräch (V laut L-111, Rechtsgrundlage NV): ein Dokument, das mehrere große Kriterien ganz verfehlt, ist deshalb KRITISCH.
+Faustregel für den Schweregrad: Ein Befund in einem Kriterium mit hoher Punktzahl (Kundendokumentation 10, Tests/Abnahme 6, Wirtschaftlichkeit 4) ist eher HOCH als ein gleich großer Mangel in einem 1–2-Punkte-Kriterium. Unterhalb der Zulassungshürde für das Fachgespräch (Wert und Status in `ihk-anforderungen.md` §7) entfällt das Fachgespräch: ein Dokument, das mehrere große Kriterien ganz verfehlt, ist deshalb KRITISCH.
 
 ## Schweregrade
 
@@ -118,6 +118,6 @@ Nur was die Bewertung ändern würde (neuere Vorgaben, fehlende Kapitel, Nachwei
 Skala 0–3 je Kriterium wie oben; Gesamtorientierung x / y Punkte (z %). Kriterien „n. a.“: …
 ```
 
-Bei einem **Projektantrag** sind Kriterien 5, 7 und 8 in der Regel n. a.; maßgeblich sind 2, 3, 4, 11, 12 und die Antragsfelder. Bei `/fisi-redteam` bekommt jede Befundtabelle zusätzlich die Spalte „Prüferfrage“. Rückfragen gehören in den eigenen Abschnitt, nicht in die Befunde.
+Bei `/fisi-redteam` bekommt jede Befundtabelle zusätzlich die Spalte „Prüferfrage“. Rückfragen gehören in den eigenen Abschnitt, nicht in die Befunde.
 
 Fundstellen als Kapitelnummer oder Zeile/Zitat-Anfang angeben, damit der Nutzer sie findet.

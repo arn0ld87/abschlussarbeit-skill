@@ -106,7 +106,7 @@ Die Prüfer-Checkliste und das Merkblatt stützen sich gegenseitig: „abgegrenz
 
 - **Genehmigt mit Hinweisen:** Antrag ist angenommen, die Hinweise gelten als Auftrag für die Projektarbeit und werden in der Doku sichtbar umgesetzt. Ein Hinweis, der in der Doku fehlt, fällt im Prüfergebnis auf.
 - **Abgelehnt:** Neuer Antrag zum Termin laut Ablehnungsbescheid (`ihk-anforderungen.md` §3).
-- **Genehmigung mit Auflage nach wiederholt fehlerhaftem Antrag:** L-CL enthält einen Baustein „3. fehlerhafter Projektantrag“, der alle nicht beachteten Hinweise aufführt und verlangt, sie in der Projektarbeit zu beachten. Daraus folgt: Nach dem dritten fehlerhaften Antrag wird nicht mehr abgelehnt, sondern mit Auflagen genehmigt. **[[PRÜFEN]]**: Zählweise und Rechtsgrundlage sind nicht belegt (L-111 nennt „ein Nachbesserungsversuch“). Im Zweifel bei der IHK nachfragen.
+- **Genehmigung mit Auflage nach wiederholt fehlerhaftem Antrag:** L-CL enthält einen Baustein „3. fehlerhafter Projektantrag“, der alle nicht beachteten Hinweise aufführt und verlangt, sie in der Projektarbeit zu beachten. Ob und ab wann statt einer Ablehnung mit Auflage genehmigt wird, lässt sich daraus nicht ableiten (NV). Belegt ist nur: Bei Nichtgenehmigung ist ein Nachbesserungsversuch möglich (L-TK). Dem Prüfling nie in Aussicht stellen, dass ein weiterer fehlerhafter Antrag genehmigt wird; im Zweifel bei der IHK nachfragen.
 
 ## Zeitplan und Puffer
 
@@ -151,6 +151,9 @@ Beim Antrag gilt **nur** dieses Format. Nicht anwenden: die 12-Kriterien-Rubrik 
 
 1. **Vorab-Einschätzung** in einer Zeile: *Genehmigung wahrscheinlich* / *mit Hinweisen* / *Ablehnungsrisiko*. Mit Hinweis: Simulation, keine Entscheidung der IHK.
 2. **Tabelle** `Nr | Feld | Befund | Stufe (P-A / P-H / E) | Textbaustein-Vorschlag`. Der Textbaustein ist der Satz, den ein Prüfer sinngemäß schreiben würde, nicht eine Formulierung für den Antrag.
+3. **Rechenprüfung** aus `check_antrag.py`.
+4. **Konkrete Überarbeitung** je P-A-Befund: was im Antrag stehen müsste, ohne Fakten zu erfinden (Platzhalter `[[OFFEN: …]]`).
+5. **Offene Punkte:** Portal-Feldliste, Genehmigungsbescheid, bisherige Hinweise der IHK.
 
 **Entscheidungshilfe P-A oder P-H (damit die Einstufung nicht schwankt):**
 - *Projektgegenstand unverständlich* ist **P-A**, wenn man nach Titel, Ausgangssituation und Ziel nicht in zwei Sätzen sagen kann, was am Ende existiert (nur Eigenschaftslisten wie „stabil, skalierbar, wirtschaftlich“, kein benennbares Ergebnis). Ist das Ergebnis benennbar und fehlen nur Details, ist es ein Hinweis (P-H).
@@ -175,6 +178,3 @@ Beim Antrag gilt **nur** dieses Format. Nicht anwenden: die 12-Kriterien-Rubrik 
 | Projektgegenstand unklar (P-A) | „Bitte präzisieren Sie den Projektgegenstand: …“ (Ablehnungsformulierung erlaubt) | – |
 
 **Profil:** Der Katalog und `check_antrag.py` gelten für Fachinformatiker/-in Systemintegration bei der IHK zu Leipzig. Für andere Berufe oder Kammern sind der Stundenrahmen (`--max-stunden`) und die Prüfermaßstäbe nicht übertragbar (NV); L-CL nennt selbst „80 h | 40 h“ je Beruf, ohne die Zuordnung zu belegen.
-3. **Rechenprüfung** aus `check_antrag.py`.
-4. **Konkrete Überarbeitung** je P-A-Befund: was im Antrag stehen müsste, ohne Fakten zu erfinden (Platzhalter `[[OFFEN: …]]`).
-5. **Offene Punkte:** Portal-Feldliste, Genehmigungsbescheid, bisherige Hinweise der IHK.
