@@ -50,11 +50,7 @@ $endif$
   verzeichnistiefe: $if(toc-depth)$$toc-depth$$else$3$endif$,
   abbildungsverzeichnis: $if(lof)$true$else$false$endif$,
   tabellenverzeichnis: $if(lot)$true$else$false$endif$,
-  einbinden: (
-$for(einbinden)$
-    ("$einbinden.pfad$", $einbinden.seiten$),
-$endfor$
-  ),
+  einbinden: ($if(einbinden)$$einbinden$$endif$),
 $if(mainfont)$
   schrift: "$mainfont$",
 $endif$

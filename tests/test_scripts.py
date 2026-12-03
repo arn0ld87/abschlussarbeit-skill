@@ -1011,6 +1011,26 @@ class TypstExport(unittest.TestCase):
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertFalse(fehl.exists())
 
+    @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP + " (oder pdfinfo)")
+    def test_einbinden_pfad_mit_sonderzeichen(self):
+        # Pandoc maskiert Metadaten für Typst (_ wird \_); der Pfad muss unverändert ankommen.
+        with tempfile.TemporaryDirectory() as d:
+            ordner = Path(d) / "abgabe_2026 #1 [neu]"
+            ordner.mkdir()
+            antrag_md = ordner / "antrag.md"
+            shutil.copy(FIX / "antrag-gut-liste.md", antrag_md)
+            antrag_pdf = ordner / "antrag_final*$x@y.pdf"
+            r = export(antrag_md, "pdf", antrag_pdf)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            md = ordner / "doku.md"
+            md.write_text("---\ntitle: Probe\n---\n\n# Einleitung\n\nText.\n", encoding="utf-8")
+            eins, zwei = ordner / "eins.pdf", ordner / "zwei.pdf"
+            r = export(md, "pdf", eins, ANTRAG_PDF=str(antrag_pdf))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            r = export(md, "pdf", zwei, ANTRAG_PDF=str(antrag_pdf), NACHWEIS_PDF=str(antrag_pdf))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(seiten(zwei), seiten(eins) + seiten(antrag_pdf))
+
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_mermaid_mit_und_ohne_mmdc(self):
         with tempfile.TemporaryDirectory() as d:

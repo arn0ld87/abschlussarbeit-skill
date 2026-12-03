@@ -95,19 +95,21 @@ case "$fmt" in
     fi
 
     # Antrag und Nachweisblatt als PDF-Seiten einbinden.
-    meta="$tmp/einbinden.yaml"
-    echo "einbinden:" > "$meta"
-    teile=0
+    # Als Variable (-V), nicht als Metadatum: Metadaten maskiert Pandoc für Typst (_ wird \_),
+    # der Pfad käme verändert an. Maskiert wird hier nur, was eine Typst-Zeichenkette verlangt.
+    einbinden=""
     for datei in "${ANTRAG_PDF:-}" "${NACHWEIS_PDF:-}"; do
       [[ -z "$datei" ]] && continue
       [[ -f "$datei" ]] || ende "Einzubindende PDF nicht gefunden: $datei"
       command -v pdfinfo >/dev/null || ende "pdfinfo (poppler) fehlt – wird gebraucht, um die Seitenzahl von $datei zu lesen. Nichts geschrieben."
       seiten="$(pdfinfo "$datei" 2>/dev/null | awk '/^Pages:/ { print $2 }')"
       [[ "$seiten" =~ ^[0-9]+$ ]] || ende "Seitenzahl von $datei nicht lesbar (keine gültige PDF?). Nichts geschrieben."
-      printf '  - pfad: "%s"\n    seiten: %s\n' "$(absolut "$datei")" "$seiten" >> "$meta"
-      teile=$((teile + 1))
+      pfad="$(absolut "$datei")"
+      pfad="${pfad//\\/\\\\}"
+      pfad="${pfad//\"/\\\"}"
+      einbinden+="(\"$pfad\", $seiten), "
     done
-    [[ "$teile" -gt 0 ]] && args+=(--metadata-file="$meta")
+    [[ -n "$einbinden" ]] && args+=(-V einbinden="$einbinden")
 
     # Die Typst-Quelle liegt neben der Markdown-Datei, damit relative Bildpfade stimmen.
     typ="$(dirname "$in")/.fisi-export-$$.typ"

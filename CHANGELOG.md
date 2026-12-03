@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2 – 2026-12-03
+Anlass: Auf einem zweiten Rechner schlug `TypstExport.test_antrag_einbinden` fehl, weil der Temp-Ordner dort einen Unterstrich im Pfad hat.
+- `export.sh`: Die Pfade aus `ANTRAG_PDF` und `NACHWEIS_PDF` gehen als Variable (`-V einbinden`) an die Vorlage statt als Metadatum. Metadaten maskiert Pandoc für Typst (`_` wird `\_`, ebenso `#`, `*`, `$`, `@`, `[`), Typst fand die Datei dann nicht. Betroffen war jeder Pfad mit einem dieser Zeichen, auch im Dateinamen.
+- `assets/pandoc-fisi.typ`: `einbinden` nimmt die fertige Liste aus der Variable.
+- Tests: `TypstExport.test_einbinden_pfad_mit_sonderzeichen` (Ordner und Dateiname mit Unterstrich, Leerzeichen, `#`, `[`, `*`, `$`, `@`; ein und zwei eingebundene PDFs). 93 Tests, mit Typst 0.14.2 und Pandoc 3.14 auf macOS arm64 (Typst über Rosetta) grün.
+- Nicht geprüft: Pfade mit Anführungszeichen oder Backslash (werden für die Typst-Zeichenkette maskiert, ohne Test).
+
 ## 1.5.1 – 2026-12-02
 Anlass: Modellläufe gegen 1.5.0 (15 Szenarien, je ein Lauf auf Haiku und Sonnet, unabhängig ausgewertet; `tests/TESTBERICHT.md` Abschnitt 8).
 - Ergebnis ohne das mehrzügige S6: Haiku 94 von 104 Kriterien, Sonnet 100 von 104. Alle 30 Läufe luden laut Leseprotokoll die passende Modusdatei. Kein Lauf erfand Inhalte.
