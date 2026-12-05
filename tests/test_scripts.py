@@ -433,6 +433,27 @@ class AuditBefunde(unittest.TestCase):
         self.assertTrue(any("ergeben 40 h" in f["befund"] for f in r["befunde"]), befund_text(r))
         self.assertEqual(code, 1)
 
+    def test_zeitplantabelle_liefert_phasen_und_prueft_teilaufgaben_in_zellen(self):
+        # Format des Hyper-V-Antrags: Teilaufgaben mit Stunden in Klammern in der Tätigkeitsspalte.
+        tab = ("# Antrag\n\n| Phase | Tätigkeiten | Stunden |\n|---|---|---|\n"
+               "| Analyse | Ist-Prozess aufnehmen (2 h), Anforderungen abstimmen (1 h), Mengengerüst (1 h) | 4 h |\n"
+               "| Umsetzung | Basisumgebung (3 h), Automatisierung (5 h), Pilot-VM (0,5 h) | 8,5 h |\n"
+               "| Test | Testfälle in unter 2 Stunden durchführen | 3 h |\n"
+               "| Projektdokumentation | Textteil erstellen (5 h) | 5 h |\n"
+               "| Puffer | Reserve (2 h) | 2 h |\n"
+               "| **Gesamt** | | **22,5 h** |\n")
+        code, r = antrag_text(tab)
+        self.assertEqual(code, 0, befund_text(r))
+        self.assertEqual([(p["text"], p["stunden"]) for p in r["phasen"]],
+                         [("Analyse", 4), ("Umsetzung", 8.5), ("Test", 3), ("Projektdokumentation", 5), ("Puffer", 2)])
+        self.assertEqual([p["teilaufgaben_summe"] for p in r["phasen"]], [4, 8.5, None, 5, 2],
+                         "„unter 2 Stunden“ ohne Klammer ist keine Teilaufgabe")
+        self.assertEqual(r["doku_stunden"], 5)
+        code, r = antrag_text(tab.replace("Mengengerüst (1 h)", "Mengengerüst (2 h)"))
+        self.assertEqual(code, 1)
+        self.assertTrue(any("„Analyse“ nennt 4 h, die Teilaufgaben ergeben 5 h" in f["befund"]
+                            for f in r["befunde"]), befund_text(r))
+
     def test_geheimnis_verweis_gegenfaelle(self):
         funde = ["Passwort: $Sommer2026!", "Kennwort: {Sommer2026!}", "Token: abcd1234efgh"]
         verweise = ["Passwort: ${DB_PASSWORD}", "Passwort: $DB_PASSWORD", "Passwort: {{ vault_db_pw }}",
