@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.3 – 2026-12-05
+Anlass: Beim Hyper-V-Antrag (Zeitplan als Tabelle, Teilaufgaben mit Stunden in der Tätigkeitsspalte) lieferte `check_antrag.py` `"phasen": []` und prüfte nur die Gesamtsumme.
+- Ursache: `parse_hours` überspringt Tabellenzeilen, `parse_tables` lieferte nur Summen und keine Phasen; Stundenangaben in Textzellen wurden nie gelesen.
+- `parse_tables` gibt je Tabelle die Phasen zurück (Zeile, Beschriftung, Stunden, Teilaufgabensumme). Sie stehen in `phasen` der JSON- und Textausgabe und gehen in `doku_stunden` ein.
+- Neue Prüfung: Klammerangaben in den Textzellen einer Phasenzeile („Ist-Aufnahme (2 h)“) werden gegen die Stundenspalte gerechnet (P-H, „die Teilaufgaben ergeben …“). Angaben ohne Klammer („in unter 2 Stunden“) zählen nicht.
+- Befunde der Fixtures und Beispiele unverändert; bei Tabellenanträgen ist `doku_stunden` jetzt gefüllt statt `null`.
+- Test: `AuditBefunde.test_zeitplantabelle_liefert_phasen_und_prueft_teilaufgaben_in_zellen`. 94 Tests.
+
 ## 1.5.2 – 2026-12-03
 Anlass: Auf einem zweiten Rechner schlug `TypstExport.test_antrag_einbinden` fehl, weil der Temp-Ordner dort einen Unterstrich im Pfad hat.
 - `export.sh`: Die Pfade aus `ANTRAG_PDF` und `NACHWEIS_PDF` gehen als Variable (`-V einbinden`) an die Vorlage statt als Metadatum. Metadaten maskiert Pandoc für Typst (`_` wird `\_`, ebenso `#`, `*`, `$`, `@`, `[`), Typst fand die Datei dann nicht. Betroffen war jeder Pfad mit einem dieser Zeichen, auch im Dateinamen.

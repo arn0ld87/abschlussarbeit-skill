@@ -16,7 +16,7 @@ Eingabeformate: .md/.txt direkt; .docx/.odt/.rtf/.html über Pandoc; .pdf über 
 Tabellen und Layout können verloren gehen.
 
 Erkannte Stundenformate: "(2 h)", "– 12 Stunden", "5 Std.", "7,5 h" und Markdown-Tabellen
-mit Stundenspalte. Teilaufgaben sind Aufzählungszeilen, Phasen alle anderen Zeilen mit
+mit Stundenspalte (Teilaufgaben dort als Unterzeilen oder als "(2 h)" in der Tätigkeitszelle). Teilaufgaben sind Aufzählungszeilen, Phasen alle anderen Zeilen mit
 Stunden, Gesamtzeilen beginnen mit "Gesamt", "Summe" oder "Zeitplanung:".
 
 EXIT-CODE-VERTRAG (die Stichwortprüfung ist eine Heuristik):
@@ -58,6 +58,9 @@ TOTAL_OHNE_EINHEIT_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")\W*(\d+
 SUMCELL_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")(?=\W|$)", re.IGNORECASE)
 STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan)|^h$|\(h\)", re.IGNORECASE)
 KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNORECASE)
+# Teilaufgabe mit Stunden in Klammern innerhalb einer Tabellenzelle: „Ist-Prozess aufnehmen (2 h)“.
+# Nur Klammerangaben, damit „Wiederherstellung in unter 2 Stunden“ nicht als Teilaufgabe zählt.
+ZELLEN_TEILAUFGABE_RE = re.compile(r"\((\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)\)", re.IGNORECASE)
 LEERZEILE_RE = re.compile(r"\s*(?:([-*_])\s*){3,}")  # Trennlinie zählt nicht als Inhalt
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]*)\]\]")
@@ -248,7 +251,12 @@ def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
 
 
 def parse_tables(lines: list[str]) -> list[dict]:
-    """Findet Tabellen mit Stundenspalte und Summenzeile."""
+    """Findet Tabellen mit Stundenspalte und Summenzeile.
+
+    Liefert je Tabelle auch die Phasen (eine je Gruppe) mit Stunden und, falls vorhanden, der
+    Summe der Teilaufgaben: aus Unterzeilen oder aus Klammerangaben in den Textzellen der
+    Phasenzeile („| Analyse | Ist-Aufnahme (2 h), Anforderungen (1 h) | 3 h |“).
+    """
     out = []
     i = 0
     while i < len(lines):
@@ -280,23 +288,37 @@ def parse_tables(lines: list[str]) -> list[dict]:
                             total = {"line": no, "hours": hours}
                     elif label or not groups:
                         eigene_aufgabe = any(c.strip(" *_") for k, c in enumerate(cells) if k not in (0, col))
+                        zellen = [to_float(m.group(1)) for k, c in enumerate(cells) if k not in (0, col)
+                                  for m in ZELLEN_TEILAUFGABE_RE.finditer(c)]
                         groups.append({"line": no, "label": label, "hours": hours, "children": [],
-                                       "eigene_aufgabe": eigene_aufgabe})
+                                       "eigene_aufgabe": eigene_aufgabe, "zellen": zellen})
                     elif hours is not None:
                         groups[-1]["children"].append(hours)
-                body, subtotals = [], []
+                body, subtotals, phases = [], [], []
                 for g in groups:
+                    teil = None
                     if g["children"] and g["eigene_aufgabe"]:
-                        body.append(sum(g["children"]) + (g["hours"] or 0))
+                        h = sum(g["children"]) + (g["hours"] or 0)
                     elif g["children"]:
-                        s = sum(g["children"])
-                        body.append(s)
-                        if g["hours"] is not None and abs(g["hours"] - s) > 1e-9:
-                            subtotals.append({"line": g["line"], "label": g["label"], "hours": g["hours"], "sum": s})
+                        h = teil = sum(g["children"])
+                        if g["hours"] is not None and abs(g["hours"] - teil) > 1e-9:
+                            subtotals.append({"line": g["line"], "label": g["label"], "hours": g["hours"],
+                                              "sum": teil, "art": "Unterzeilen"})
+                            h = g["hours"]
                     elif g["hours"] is not None:
-                        body.append(g["hours"])
+                        h = g["hours"]
+                        if g["zellen"]:
+                            teil = sum(g["zellen"])
+                            if abs(h - teil) > 1e-9:
+                                subtotals.append({"line": g["line"], "label": g["label"], "hours": h,
+                                                  "sum": teil, "art": "Teilaufgaben"})
+                    else:
+                        continue
+                    body.append(teil if g["children"] and not g["eigene_aufgabe"] else h)
+                    phases.append({"line": g["line"], "text": g["label"], "hours": h, "teil": teil})
                 if body:
-                    out.append({"start": i + 1, "sum": sum(body), "total": total, "subtotals": subtotals})
+                    out.append({"start": i + 1, "sum": sum(body), "total": total, "subtotals": subtotals,
+                                "phases": phases})
             i = j
         else:
             i += 1
@@ -344,7 +366,7 @@ def analyse(text: str, max_h: float) -> dict:
     for t in tables:
         for st in t["subtotals"]:
             add("P-H", "rechnen", f"Zeile {st['line']}",
-                f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die Unterzeilen ergeben {fmt(st['sum'])} h.")
+                f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die {st['art']} ergeben {fmt(st['sum'])} h.")
         if t["total"] and abs(t["total"]["hours"] - t["sum"]) > 1e-9:
             add("P-H", "rechnen", f"Zeile {t['total']['line']}",
                 f"Tabelle: Summenzeile {fmt(t['total']['hours'])} h, Zeilen ergeben {fmt(t['sum'])} h.")
@@ -363,9 +385,13 @@ def analyse(text: str, max_h: float) -> dict:
     elif gesamt > max_h + 1e-9:
         add("P-A", "rahmen", "Zeitplanung", f"Gesamtaufwand {fmt(gesamt)} h überschreitet den Rahmen von {fmt(max_h)} h.")
 
+    # Phasen aus Zeitplantabellen (Listen- und Tabellenformat nebeneinander werden beide gezeigt)
+    tab_phases = [p for t in tables for p in t["phases"]]
+
     # Anteil Dokumentation (nur Information)
     leaves = [c for p in phases for c in (p["children"] or [p])]
     doc_h = sum(c["hours"] for c in leaves if re.search(r"dokumentation", c["text"], re.I))
+    doc_h += sum(p["hours"] for p in tab_phases if re.search(r"dokumentation", p["text"], re.I))
 
     for no, title in empty_sections(lines):
         add("E", "leeres_feld", f"Zeile {no}", f"Feld „{title}“ ist leer.")
@@ -400,7 +426,9 @@ def analyse(text: str, max_h: float) -> dict:
         "rahmen_stunden": max_h,
         "phasen": [{"zeile": p["line"], "text": p["text"], "stunden": p["hours"],
                     "teilaufgaben_summe": sum(c["hours"] for c in p["children"]) if p["children"] else None}
-                   for p in phases],
+                   for p in phases] +
+                  [{"zeile": p["line"], "text": p["text"], "stunden": p["hours"], "teilaufgaben_summe": p["teil"]}
+                   for p in tab_phases],
         "gesamtzeilen": [{"zeile": t["line"], "stunden": t["hours"]} for t in totals],
         "tabellen_gesamt": [t["total"]["hours"] for t in tables if t["total"]],
         "doku_stunden": doc_h or None,
