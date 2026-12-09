@@ -13,7 +13,7 @@ Lade: `references/ihk-anforderungen.md`, `references/checklisten.md`; **Antrag:*
 
 ## Zweig Antrag
 
-4. `python3 scripts/check_antrag.py <datei>` ausführen. Bei anderem Beruf oder anderer Kammer `--max-stunden` setzen und die Leipziger Maßstäbe als nicht übertragbar kennzeichnen. Ende: Ausgabe liegt vor; bei Exit 2 ist der Fehler gemeldet und der Lauf endet hier, bis eine lesbare Datei da ist.
+4. `python3 scripts/check_antrag.py <datei>` ausführen. Bei anderer Fachrichtung oder Kammer `--beruf` und `--kammer` setzen (`profiles/profile.json`; Kammer ohne Profil: `--kammer allgemein`, Beruf ohne Profil: `--max-stunden`) und die Leipziger Maßstäbe als nicht übertragbar kennzeichnen; das Skript stuft sie dann selbst auf E herab. Ende: Ausgabe liegt vor; bei Exit 2 ist der Fehler gemeldet und der Lauf endet hier, bis eine lesbare Datei da ist.
 5. Bei `.docx`, `.odt`, `.pdf` die Warnung des Skripts weitergeben (Tabellen und Layout können fehlen). Ende: Warnung steht im Bericht oder die Eingabe war Markdown.
 6. `antragspruefung-leipzig.md` lesen und den Antrag Feld für Feld gegen den Katalog prüfen. Ende: Jedes Antragsfeld hat einen Befund oder „kein Befund“.
 7. Die Checkliste „Projektantrag“ aus `checklisten.md` durchgehen; typische Schwächen stehen in `dokumentarten.md` B.2. Ende: Jede Checklistenzeile ist ja, nein oder nicht prüfbar.

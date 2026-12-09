@@ -6,9 +6,12 @@ mehrere Gesamtsummen ("ODER"), Pufferzeile, leere Felder, Stichwort-Abdeckung de
 die Prüfer in Leipzig häufig beanstanden (references/antragspruefung-leipzig.md),
 Präsentationsmittel (Smartphone, WLAN), doppelte Wörter, Zweifel im Antragstext.
 
-Profil: Standard ist FISI, IHK zu Leipzig, Rahmen "höchstens 40 Stunden" inklusive
-Dokumentation (FIAusbV § 20). Für andere Berufe oder Kammern --max-stunden setzen und die
-Regeln prüfen; die Stichwort- und Präsentationsregeln sind Leipziger Prüferpraxis.
+Profil: --beruf (fisi, fiae, fidp, fidv) und --kammer (leipzig, allgemein) aus
+profiles/profile.json. Standard ist FISI, IHK zu Leipzig, Rahmen "höchstens 40 Stunden"
+inklusive Dokumentation (FIAusbV § 20). Der Stundenrahmen kommt aus der Verordnung und
+hängt nur vom Beruf ab (FIAE: 80 h); --max-stunden überschreibt ihn. Die Stichwort-,
+Präsentations- und Textregeln sind Leipziger Prüferpraxis für FISI: Bei jeder anderen
+Kombination aus Beruf und Kammer werden sie zur Empfehlung (Stufe E) herabgestuft.
 Weniger als der Rahmen ist kein Fehler.
 
 Eingabeformate: .md/.txt direkt; .docx/.odt/.rtf/.html über Pandoc; .pdf über pdftotext
@@ -33,12 +36,14 @@ EXIT-CODE-VERTRAG (die Stichwortprüfung ist eine Heuristik):
      erkennbar. Es wurde nichts geprüft.
 
 Aufruf:
-  python3 check_antrag.py antrag.md [--max-stunden 40] [--strict] [--json]
+  python3 check_antrag.py antrag.md [--beruf fisi] [--kammer leipzig] [--max-stunden N] [--strict] [--json]
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -46,7 +51,35 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _textload import LoadError, load  # noqa: E402
 
-PROFIL = "FISI, IHK zu Leipzig (FIAusbV 2020, Rahmen höchstens {h} h inkl. Dokumentation)"
+PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
+PROFIL = "{beruf}, {kammer} (FIAusbV 2020, Rahmen höchstens {h} h inkl. Dokumentation)"
+NICHT_UEBERTRAGBAR = " (Leipziger Prüferpraxis für FISI; für dieses Profil nicht belegt, daher Empfehlung.)"
+
+
+def lade_profile() -> dict:
+    """Liest profiles/profile.json. Fehlt die Datei, ist das ein Umgebungsfehler (Exit 2)."""
+    try:
+        return json.loads(PROFILDATEI.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise LoadError(f"Profildatei nicht lesbar ({PROFILDATEI}): {e}") from e
+
+
+def praxis_gilt(profile: dict, beruf: str, kammer: str) -> bool:
+    """True, wenn die Prüferpraxis der Kammer für diesen Beruf belegt ist."""
+    return beruf in profile["kammern"][kammer]["prueferpraxis_berufe"]
+
+
+def praxis_abwerten(befunde: list[dict]) -> list[dict]:
+    """Prüferpraxis einer anderen Kammer oder Fachrichtung ist keine Feststellung.
+
+    Rechen- und Rahmenbefunde bleiben: Summen sind Arithmetik, der Rahmen steht in der Verordnung.
+    """
+    out = []
+    for f in befunde:
+        if f["kategorie"] not in KAT_CALC and f["stufe"] in ("P-A", "P-H"):
+            f = {**f, "stufe": "E", "befund": f["befund"] + NICHT_UEBERTRAGBAR}
+        out.append(f)
+    return out
 HOURS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b)", re.IGNORECASE)
 BULLET_RE = re.compile(r"^\s*(?:[-*•–]\s+|\d+\)\s+)")
 # Gesamtzeile: „Gesamt: 40 Stunden“, „Summe“, „Total“, „Insgesamt“, „∑ 40 h“, „Gesamtaufwand …“.
@@ -63,7 +96,8 @@ KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNOREC
 ZELLEN_TEILAUFGABE_RE = re.compile(r"\((\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)\)", re.IGNORECASE)
 LEERZEILE_RE = re.compile(r"\s*(?:([-*_])\s*){3,}")  # Trennlinie zählt nicht als Inhalt
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
-PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]*)\]\]")
+# Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
+PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]{0,1000})\]\]")
 DOUBLE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{3,})\s+\1\b", re.IGNORECASE)
 # Pfeile („Ausgangswert → Zielwert“) und Fragezeichen sind keine Zweifel und stehen auch in der Vorlage.
 DOUBT_RE = re.compile(r"ich weiß nicht|weiß ich nicht|unsicher,? ob|\bODER\b")
@@ -95,7 +129,8 @@ def to_float(s: str) -> float:
 
 
 def fmt(x: float) -> str:
-    return str(int(x)) if x == int(x) else f"{x:g}"
+    # Überlange Ziffernfolgen ergeben inf; int(inf) würde abstürzen.
+    return str(int(x)) if math.isfinite(x) and x == int(x) else f"{x:g}"
 
 
 COMMENT_START_RE = re.compile(r"^\W*(?:→|>|hinweis\b|anmerkung\b|anm\.|notiz\b)", re.IGNORECASE)
@@ -325,7 +360,7 @@ def parse_tables(lines: list[str]) -> list[dict]:
     return out
 
 
-def analyse(text: str, max_h: float) -> dict:
+def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
     # HTML-Kommentare sind kein Antragstext; Zeilenumbrüche bleiben, damit Zeilennummern stimmen.
     text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     lines = text.splitlines()
@@ -380,7 +415,7 @@ def analyse(text: str, max_h: float) -> dict:
     gesamt = max(candidates) if candidates else None
     if gesamt is None:
         add("P-A", "rahmen", "Zeitplanung",
-            "Keine Stundenangaben erkannt. Zeitplanung mit Stunden je Phase ist Pflichtinhalt (VO § 20). "
+            f"Keine Stundenangaben erkannt. Zeitplanung mit Stunden je Phase ist Pflichtinhalt (VO {par}). "
             "Bei PDF/DOCX: Stunden mit Einheit (h, Std., Stunden) angeben oder Quelldatei prüfen.")
     elif gesamt > max_h + 1e-9:
         add("P-A", "rahmen", "Zeitplanung", f"Gesamtaufwand {fmt(gesamt)} h überschreitet den Rahmen von {fmt(max_h)} h.")
@@ -413,11 +448,17 @@ def analyse(text: str, max_h: float) -> dict:
         add("P-H", "praesentation", "Präsentationsmittel", "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")
 
     # Text-Hygiene
+    # Zeilennummer über Zeilenanfänge (bisect) statt text.count je Treffer: sonst quadratisch.
+    starts = [0] + [m.end() for m in re.finditer("\n", text)]
+
+    def zeile(pos: int) -> int:
+        return bisect.bisect_right(starts, pos)
+
     for m in DOUBLE_WORD_RE.finditer(text):
-        no = text.count("\n", 0, m.start()) + 1
+        no = zeile(m.start())
         add("P-H", "text", f"Zeile {no}", f"Doppeltes Wort „{m.group(1)}“.")
     for m in DOUBT_RE.finditer(text):
-        no = text.count("\n", 0, m.start()) + 1
+        no = zeile(m.start())
         add("E", "text", f"Zeile {no}", f"Zweifel/Alternative im Antragstext („{m.group(0).strip()}“). Vor Einreichung klären.")
     ph = [{"typ": m.group(1), "text": m.group(2).strip()} for m in PLACEHOLDER_RE.finditer(text)]
 
@@ -488,11 +529,26 @@ def exit_code(befunde: list[dict], strict: bool) -> tuple[int, str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("datei")
-    ap.add_argument("--max-stunden", type=float, default=40.0, help="Stundenrahmen (FISI Leipzig: 40)")
+    ap.add_argument("--beruf", default=None, help="Berufsprofil: fisi (Standard), fiae, fidp, fidv")
+    ap.add_argument("--kammer", default=None, help="Kammerprofil: leipzig (Standard), allgemein")
+    ap.add_argument("--max-stunden", type=float, default=None,
+                    help="Stundenrahmen; ohne Angabe aus dem Berufsprofil (FISI 40, FIAE 80)")
     ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden der Stufen P-A, P-H, V")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     try:
+        profile = lade_profile()
+        beruf = (args.beruf or profile["standard"]["beruf"]).lower()
+        kammer = (args.kammer or profile["standard"]["kammer"]).lower()
+        if beruf not in profile["berufe"]:
+            raise LoadError(f"Unbekannter Beruf „{beruf}“. Bekannt: {', '.join(sorted(profile['berufe']))}.")
+        if kammer not in profile["kammern"]:
+            raise LoadError(f"Unbekannte Kammer „{kammer}“. Bekannt: {', '.join(sorted(profile['kammern']))}. "
+                            "Für eine Kammer ohne Profil --kammer allgemein verwenden.")
+        b, k = profile["berufe"][beruf], profile["kammern"][kammer]
+        max_h = args.max_stunden if args.max_stunden is not None else float(b["max_stunden"])
+        if not 0 < max_h < 10000:  # auch NaN und inf fallen hier durch
+            raise LoadError("--max-stunden muss eine positive, endliche Zahl sein.")
         loaded = load(Path(args.datei))
     except LoadError as e:
         msg = str(e)
@@ -501,7 +557,7 @@ def main() -> int:
         else:
             print(f"Fehler: {msg}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
         return 2
-    r = analyse(loaded.text, args.max_stunden)
+    r = analyse(loaded.text, max_h, b["projekt_paragraf"])
     if not rechnung_belastbar(r, loaded.converted):
         if args.json:
             print(json.dumps({"exit_code": 2, "fehler": NICHT_BELASTBAR,
@@ -512,9 +568,15 @@ def main() -> int:
         return 2
     if loaded.fmt == "PDF":
         r["befunde"] = pdf_abwerten(r["befunde"])
+    praxis = praxis_gilt(profile, beruf, kammer)
+    if not praxis:
+        r["befunde"] = praxis_abwerten(r["befunde"])
     code, grund = exit_code(r["befunde"], args.strict)
     r.update({
-        "profil": PROFIL.format(h=fmt(args.max_stunden)),
+        "profil": PROFIL.format(beruf=b["kurz"], kammer=k["name"], h=fmt(max_h)),
+        "beruf": beruf,
+        "kammer": kammer,
+        "prueferpraxis_belegt": praxis,
         "quelle": {"format": loaded.fmt, "konvertiert": loaded.converted, "warnungen": loaded.warnings},
         "exit_code": code,
         "exit_grund": grund,
@@ -523,10 +585,12 @@ def main() -> int:
         print(json.dumps(r, ensure_ascii=False, indent=2))
         return code
     g = r["gesamt_stunden"]
-    print(f"Profil: {r['profil']}. Andere Berufe/Kammern: --max-stunden und Regeln prüfen.")
+    print(f"Profil: {r['profil']}. Andere Berufe/Kammern: --beruf und --kammer setzen.")
+    if not praxis:
+        print(f"HINWEIS: {k['hinweis']}")
     for w in loaded.warnings:
         print(f"WARNUNG: {w}")
-    print(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} (Rahmen {fmt(args.max_stunden)} h; weniger ist kein Fehler)")
+    print(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} (Rahmen {fmt(max_h)} h; weniger ist kein Fehler)")
     for ph in r["phasen"]:
         extra = f", Teilaufgaben {fmt(ph['teilaufgaben_summe'])} h" if ph["teilaufgaben_summe"] is not None else ""
         print(f"  Z{ph['zeile']}: {fmt(ph['stunden'])} h{extra} – {ph['text'][:70]}")

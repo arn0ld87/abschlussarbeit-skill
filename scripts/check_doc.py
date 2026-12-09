@@ -36,7 +36,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _textload import LoadError, load  # noqa: E402
 
-PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]*)\]\]")
+# Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
+PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]{0,1000})\]\]")
 
 # Floskeln und Muster, die Inhalt vortäuschen. (Muster, Hinweis)
 PHRASES = [

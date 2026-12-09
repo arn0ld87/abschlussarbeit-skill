@@ -1,6 +1,6 @@
 ---
 name: abschlussarbeit
-description: "Begleiter für FISI-Prüflinge (Fachinformatiker/-in Systemintegration, IHK zu Leipzig) bei Projektantrag, Projektdoku, Präsentation und Fachgespräch sowie bei FISI-Facharbeit der Berufsschule und technischer Dokumentation: planen, schreiben helfen, fachlich und formal prüfen, Quellen prüfen, Fachgespräch üben, exportieren. Nutzen bei Facharbeit, Projektantrag, Projektdoku, Abschlussprojekt, Lernfeldarbeit, Nutzwertanalyse, Amortisation, Fachgespräch (jeweils im FISI-/IHK-Kontext) und bei /fisi-plan, -antrag, -write, -style, -ihk, -techcheck, -review, -redteam, -check, -fachgespraech, -sources, -export. Nicht für Bewerbungen, Studien-/Bachelorarbeiten, Facharbeiten anderer Fächer oder Schulformen oder reine Administration ohne Dokumentationsbezug."
+description: "Begleiter für FISI-Prüflinge (Fachinformatiker/-in Systemintegration, IHK zu Leipzig; andere Fachrichtungen und Kammern über Profile) bei Projektantrag, Projektdoku, Präsentation und Fachgespräch sowie bei FISI-Facharbeit der Berufsschule und technischer Dokumentation: planen, schreiben helfen, fachlich und formal prüfen, Quellen prüfen, Fachgespräch üben, exportieren. Nutzen bei Facharbeit, Projektantrag, Projektdoku, Abschlussprojekt, Lernfeldarbeit, Nutzwertanalyse, Amortisation, Fachgespräch (jeweils im FISI-/IHK-Kontext) und bei /fisi-plan, -antrag, -write, -style, -ihk, -techcheck, -review, -redteam, -check, -fachgespraech, -sources, -export. Nicht für Bewerbungen, Studien-/Bachelorarbeiten, Facharbeiten anderer Fächer oder Schulformen oder reine Administration ohne Dokumentationsbezug."
 ---
 
 # Abschlussarbeit – FISI-Facharbeit & IHK-Projekt
@@ -28,9 +28,11 @@ Ein Dokument mit offenen Markern ist nicht abgabefertig; `scripts/check_doc.py` 
 
 ## Geltungsbereich (Profil)
 
-Gebaut für **Fachinformatiker/-in Systemintegration, Verordnung 2020, IHK zu Leipzig**. Nur dafür gelten die Zahlen und Maßstäbe aus `references/ihk-anforderungen.md` (Stundenrahmen, Seitenvorgaben, Fristen, Punkteraster) und der Leipziger Prüfermaßstab (P-A/P-H). Der Stundenrahmen ist eine Obergrenze: Weniger ist kein Fehler.
+Standardprofil ist **Fachinformatiker/-in Systemintegration, Verordnung 2020, IHK zu Leipzig**. Nur dafür gelten alle Zahlen und Maßstäbe aus `references/ihk-anforderungen.md` (Stundenrahmen, Seitenvorgaben, Fristen, Punkteraster) und der Leipziger Prüfermaßstab (P-A/P-H). Der Stundenrahmen ist eine Obergrenze: Weniger ist kein Fehler.
 
-- **Anderer Beruf oder andere Kammer** (z. B. Anwendungsentwicklung, IT-System-Elektroniker, IHK München/Berlin): Zahlen und Prüfermaßstab nicht stillschweigend übernehmen. Sag offen, dass die Referenz dafür nicht gilt, kennzeichne Werte als NV, frag nach Merkblatt oder Bescheid und wende nur die allgemein gültigen Teile an (Integrität, Struktur, Quellen, Techcheck). Skripte mit passendem Rahmen aufrufen (`check_antrag.py --max-stunden …`).
+- **Beruf und Kammer klären** (bei IHK-Projekt einmal fragen). Weicht etwas ab, `profiles/profile.json` lesen: Verordnungswerte (V) für `fisi`, `fiae`, `fidp`, `fidv`, je Kammer die belegte Prüferpraxis.
+- **Andere Fachrichtung:** Werte aus dem Berufsprofil; Leipziger Prüfermaßstab nur als Empfehlung (E).
+- **Andere Kammer, Beruf ohne Profil:** Kammerwerte sind NV; nach Merkblatt oder Bescheid fragen, nur Allgemeingültiges anwenden (Integrität, Struktur, Quellen, Techcheck); Rahmen über `--max-stunden`.
 - **Nicht-IHK-Arbeiten** (Gymnasium-Facharbeit, Studium, fachfremde Ausbildung): benennen, nur Allgemeines übernehmen, keine IHK-/FISI-Vorgaben.
 
 ## Arbeitsablauf
@@ -69,7 +71,7 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 
 | Anliegen | Skript | Eingabe |
 |---|---|---|
-| Projektantrag prüfen (Stundensummen, Rahmen, Puffer, Themenabdeckung, Präsentationsmittel) | `python3 scripts/check_antrag.py <datei> [--max-stunden N] [--strict]` | `.md`, `.txt`, `.docx`, `.odt`, `.pdf` |
+| Projektantrag prüfen (Stundensummen, Rahmen, Puffer, Themenabdeckung, Präsentationsmittel) | `python3 scripts/check_antrag.py <datei> [--beruf B] [--kammer K] [--strict]` | `.md`, `.txt`, `.docx`, `.odt`, `.pdf` |
 | Doku/Entwurf prüfen (Platzhalter, Floskeln, Nummerierung, Beschriftungen, Summenzeilen, Umfang, Geheimnisse) | `python3 scripts/check_doc.py <datei> [--min-pages N] [--max-pages N] [--strict]` | wie oben |
 | Nutzwertanalyse, Kosten, Amortisation nachrechnen | `python3 scripts/wirtschaftlichkeit.py …` | CSV bzw. Argumente |
 | Export | `scripts/export.sh <datei.md> pdf\|docx\|html` | `.md` |

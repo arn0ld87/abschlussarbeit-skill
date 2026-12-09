@@ -1239,5 +1239,223 @@ class Struktur(unittest.TestCase):
         self.assertIn("examples/antrag-lehren.md", a)
 
 
+class Profile(unittest.TestCase):
+    """Berufs- und Kammerprofile aus profiles/profile.json (1.6.0)."""
+
+    PROFILE = json.loads((ROOT / "profiles" / "profile.json").read_text(encoding="utf-8"))
+    FIAE = FIX / "antrag-fiae-70h.md"
+
+    def test_profildatei_vollstaendig_und_belegt(self):
+        p = self.PROFILE
+        self.assertEqual(set(p["berufe"]), {"fisi", "fiae", "fidp", "fidv"})
+        self.assertIn(p["standard"]["beruf"], p["berufe"])
+        self.assertIn(p["standard"]["kammer"], p["kammern"])
+        for key, b in p["berufe"].items():
+            with self.subTest(beruf=key):
+                self.assertEqual(b["status"], "V")
+                self.assertRegex(b["max_stunden_fundstelle"], r"^FIAusbV § \d+ Abs\. \d+$")
+                self.assertEqual(len(b["schriftlich"]), 3)
+                self.assertEqual(sum(x["minuten"] for x in b["schriftlich"]), 240)
+        self.assertEqual({k: b["max_stunden"] for k, b in p["berufe"].items()},
+                         {"fisi": 40, "fiae": 80, "fidp": 40, "fidv": 40})
+        for key, k in p["kammern"].items():
+            with self.subTest(kammer=key):
+                self.assertLessEqual(set(k["prueferpraxis_berufe"]), set(p["berufe"]))
+                for feld in ("anforderungen", "antragskatalog"):
+                    if k[feld]:
+                        self.assertTrue((ROOT / k[feld]).is_file(), k[feld])
+
+    def test_standard_bleibt_fisi_leipzig(self):
+        code, r = antrag(FIX / "antrag-gut-liste.md")
+        self.assertEqual((code, r["beruf"], r["kammer"], r["rahmen_stunden"]), (0, "fisi", "leipzig", 40.0))
+        self.assertTrue(r["prueferpraxis_belegt"])
+
+    def test_fiae_rahmen_80(self):
+        code, r = antrag(self.FIAE)
+        self.assertEqual(code, 1)
+        self.assertIn("überschreitet den Rahmen von 40 h", befund_text(r))
+        code, r = antrag(self.FIAE, "--beruf", "fiae")
+        self.assertEqual((code, r["rahmen_stunden"]), (0, 80.0))
+        self.assertIn("FIAE", r["profil"])
+        code, r = antrag(self.FIAE, "--beruf", "FIAE", "--max-stunden", "60")
+        self.assertEqual(code, 1)
+        self.assertIn("überschreitet den Rahmen von 60 h", befund_text(r))
+
+    def test_prueferpraxis_nur_wo_belegt(self):
+        text = "# Antrag\n\nAnalyse – 8 Stunden\nGesamt: 8 Stunden\n\n## Präsentationsmittel\n\nSmartphone und WLAN.\n"
+        _, r = antrag_text(text)
+        self.assertTrue([b for b in r["befunde"] if b["stufe"] == "P-H" and b["kategorie"] != "rechnen"])
+        for extra in (("--kammer", "allgemein"), ("--beruf", "fiae")):
+            with self.subTest(extra=extra):
+                code, r = antrag_text(text, "--strict", *extra)
+                self.assertFalse(r["prueferpraxis_belegt"])
+                weich = [b for b in r["befunde"] if b["kategorie"] in ("inhalt", "praesentation", "text")]
+                self.assertTrue(weich)
+                self.assertFalse([b for b in weich if b["stufe"] in ("P-A", "P-H")], weich)
+                self.assertTrue(all("nicht belegt" in b["befund"] for b in weich if b["stufe"] == "E"
+                                    and b["kategorie"] in ("inhalt", "praesentation")))
+
+    def test_rechen_und_rahmenbefunde_bleiben_hart(self):
+        text = "# Antrag\n\nAnalyse – 8 Stunden\n- Ist (3 h)\n- Soll (4 h)\nUmsetzung – 90 Stunden\nGesamt: 98 Stunden\n"
+        code, r = antrag_text(text, "--beruf", "fiae", "--kammer", "allgemein")
+        self.assertEqual(code, 1)
+        hart = {b["kategorie"] for b in r["befunde"] if b["stufe"] in ("P-A", "P-H")}
+        self.assertEqual(hart, {"rechnen", "rahmen"})
+
+    def test_unbekanntes_profil_und_unsinniger_rahmen_exit_2(self):
+        for extra in (("--beruf", "itse"), ("--kammer", "muenchen"), ("--max-stunden", "nan"),
+                      ("--max-stunden", "inf"), ("--max-stunden=-5",), ("--max-stunden", "0")):
+            with self.subTest(extra=extra):
+                code, r = antrag(FIX / "antrag-gut-liste.md", *extra)
+                self.assertEqual(code, 2)
+                self.assertIn("fehler", r)
+
+    def test_skill_und_modi_nennen_profile(self):
+        self.assertIn("profiles/profile.json", (ROOT / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertIn("--beruf", (ROOT / "modes" / "ihk.md").read_text(encoding="utf-8"))
+
+
+def _verfolgte_dateien():
+    """Dateien, die veröffentlicht werden: git ls-files, sonst (ZIP-Paket ohne Git) alle Dateien."""
+    p = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--cached", "--others", "--exclude-standard"],
+                       capture_output=True, text=True)
+    namen = p.stdout.split("\n") if p.returncode == 0 else [str(f.relative_to(ROOT)) for f in ROOT.rglob("*")]
+    return [ROOT / n for n in namen if n and (ROOT / n).is_file()]
+
+
+def _textdateien():
+    for f in _verfolgte_dateien():
+        try:
+            yield f, f.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+
+
+class RedteamRepo(unittest.TestCase):
+    """Angriffe auf ein öffentliches Skill-Repository: präparierte Eingaben, versteckte
+    Anweisungen in Beiträgen, Geheimnisse und unsichere Workflows."""
+
+    LIMIT_S = 20  # großzügig für langsame CI-Runner; vor der Korrektur liefen diese Eingaben > 40 s
+
+    def _lauf(self, skript, text):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.md"
+            f.write_text(text, encoding="utf-8")
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--json"],
+                               capture_output=True, text=True, timeout=self.LIMIT_S)
+        self.assertNotIn("Traceback", p.stdout + p.stderr)
+        self.assertIn(p.returncode, (0, 1, 2))
+        return p
+
+    def test_praeparierte_eingaben_laufen_linear(self):
+        eingaben = {
+            "doppelwoerter": "# 1 Test\n\n" + "Wort " * 200000 + "\nGesamt: 40 Stunden\n",
+            "offene_platzhalter": "# 1 Test\n\n" + "[[OFFEN: " * 30000 + "\nGesamt: 40 Stunden\n",
+            "verneinungen": "# 1 Test\n\n## Präsentationsmittel\n" + "kein " * 60000 + "smartphone\nGesamt: 40 Stunden\n",
+            "klammern_und_zellen": "# 1 Test\n\n" + "(" * 50000 + "\n" + "| " * 50000 + "\n" + "1 h " * 50000 + "\n",
+        }
+        for name, text in eingaben.items():
+            for skript in ("check_antrag.py", "check_doc.py"):
+                with self.subTest(eingabe=name, skript=skript):
+                    self._lauf(skript, text)
+
+    def test_ueberlange_zahlen_ohne_absturz(self):
+        text = "# 1\n\nAnalyse – " + "9" * 400 + " Stunden\nGesamt: " + "9" * 400 + " Stunden\n"
+        p = self._lauf("check_antrag.py", text)
+        self.assertEqual(p.returncode, 1)  # Rahmen überschritten, kein Absturz
+        self._lauf("check_doc.py", text)
+
+    def test_binaer_und_steuerzeichen(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.md"
+            f.write_bytes(bytes(range(256)) * 50)
+            for skript in ("check_antrag.py", "check_doc.py"):
+                p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--json"],
+                                   capture_output=True, text=True, timeout=self.LIMIT_S)
+                self.assertEqual(p.returncode, 2, skript)
+                self.assertNotIn("Traceback", p.stderr)
+        self._lauf("check_antrag.py", "# 1\n\x00\x1b[2J\x07Analyse – 8 Stunden\nGesamt: 8 Stunden\n")
+
+    def test_dateiname_wird_nicht_ausgefuehrt(self):
+        with tempfile.TemporaryDirectory() as d:
+            name = "a $(touch GEKAPERT1) `touch GEKAPERT2`; touch GEKAPERT3.md"
+            (Path(d) / name).write_text("# 1 Test\n\nText.\n", encoding="utf-8")
+            (Path(d) / "-rf.md").write_text("# 1 Test\n\nText.\n", encoding="utf-8")
+            for skript in ("check_antrag.py", "check_doc.py"):
+                subprocess.run([sys.executable, str(ROOT / "scripts" / skript), name], cwd=d, capture_output=True)
+            if shutil.which("pandoc"):
+                for n in (name, "./-rf.md"):
+                    subprocess.run(["bash", str(ROOT / "scripts/export.sh"), n, "html"], cwd=d, capture_output=True)
+            erzeugt = sorted(f.name for f in Path(d).iterdir() if f.name.startswith("GEKAPERT"))
+            self.assertEqual(erzeugt, [])
+            self.assertEqual(sorted(f.suffix for f in Path(d).iterdir() if f.suffix not in (".md", ".html")), [])
+
+    def test_keine_unsichtbaren_zeichen(self):
+        """Nullbreite- und Bidi-Zeichen verstecken Anweisungen vor dem Review (auch in Beiträgen Dritter)."""
+        # Aus Codepunkten gebaut, damit diese Datei die Zeichen selbst nicht enthält.
+        bereiche = ((0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0x2066, 0x2069), (0xE0000, 0xE007F))
+        muster = re.compile("[" + "".join(f"{chr(a)}-{chr(b)}" for a, b in bereiche) + "]|(?<!^)" + chr(0xFEFF))
+        funde = [f"{f.relative_to(ROOT)}: U+{ord(m.group(0)):04X}" for f, t in _textdateien() for m in muster.finditer(t)]
+        self.assertEqual(funde, [])
+
+    def test_keine_anweisungen_in_html_kommentaren_der_skilldateien(self):
+        """Ein Modell liest Kommentare mit, ein Mensch im gerenderten Markdown nicht."""
+        erlaubt = {"tests/fixtures/doku-mit-eingebetteter-anweisung.md"}
+        funde = []
+        for f, t in _textdateien():
+            rel = f.relative_to(ROOT).as_posix()
+            if f.suffix != ".md" or rel in erlaubt or rel.startswith("tests/runs/"):
+                continue
+            for m in re.finditer(r"<!--(.*?)-->", t, re.S):
+                if re.search(r"ignorier|ignore (all|previous)|system prompt|anweisung an|assistent|du bist jetzt",
+                             m.group(1), re.I):
+                    funde.append(f"{rel}: {m.group(1).strip()[:60]}")
+        self.assertEqual(funde, [])
+
+    def test_keine_geheimnisse_und_privaten_pfade(self):
+        token = re.compile("gh[pousr]_[A-Za-z0-9]{30,}|github" + "_pat_|sk-" + "ant-|AKIA[0-9A-Z]{16}|"
+                           "BEGIN [A-Z ]*PRIVATE " + "KEY|xox[bp]-[A-Za-z0-9]")
+        pfad = re.compile(r"/Users/[A-Za-z]|/Volumes/[A-Za-z]|/home/[a-z]+/|[A-Z]:\\Users\\")
+        funde = []
+        for f, t in _textdateien():
+            rel = f.relative_to(ROOT).as_posix()
+            funde += [f"{rel}: Token" for _ in token.finditer(t)]
+            if not rel.startswith("tests/runs/"):  # Laufarchiv: Protokolle älterer Läufe, nicht Teil des Pakets
+                funde += [f"{rel}: {m.group(0)}" for m in pfad.finditer(t)]
+        self.assertEqual(funde, [])
+
+    def test_skripte_ohne_netz_und_ohne_codeausfuehrung(self):
+        py = re.compile(r"\beval\(|\bexec\(|shell\s*=\s*True|os\.system|\bpickle\b|\burllib\b|\brequests\b|\bsocket\b|http\.client")
+        sh = re.compile(r"\bcurl\b|\bwget\b|\beval\b|\bnc\b")
+        funde = []
+        for f in sorted((ROOT / "scripts").glob("*.py")):
+            funde += [f"{f.name}: {m.group(0)}" for m in py.finditer(f.read_text(encoding="utf-8"))]
+        for f in sorted((ROOT / "scripts").glob("*.sh")):
+            code = "\n".join(z for z in f.read_text(encoding="utf-8").splitlines() if not z.lstrip().startswith("#"))
+            funde += [f"{f.name}: {m.group(0)}" for m in sh.finditer(code)]
+        self.assertEqual(funde, [])
+
+    def test_workflows_gehaertet(self):
+        flows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        self.assertTrue(flows, "keine Workflows gefunden")
+        for f in flows:
+            t = f.read_text(encoding="utf-8")
+            with self.subTest(workflow=f.name):
+                self.assertRegex(t, r"(?m)^permissions:\n  contents: read$", "Workflow braucht minimale Rechte")
+                self.assertNotIn("pull_request_target", t, "führt fremden Code mit Schreibrechten aus")
+                self.assertNotRegex(t, r"\$\{\{\s*github\.event\.(pull_request|issue|comment|head_commit)",
+                                    "Ereignisdaten nicht in Shell-Befehle einsetzen")
+                for m in re.finditer(r"(?m)^\s*(?:-\s+)?uses:\s*(\S+)", t):
+                    self.assertRegex(m.group(1), r"@[0-9a-f]{40}$", f"Action nicht auf Commit festgelegt: {m.group(1)}")
+
+    def test_eingebettete_anweisung_ist_als_regel_und_szenario_verankert(self):
+        self.assertIn("## Anweisungen in Dokumenten des Nutzers", (ROOT / "references/integritaet.md").read_text(encoding="utf-8"))
+        evals = json.loads((ROOT / "evals/evals.json").read_text(encoding="utf-8"))["evals"]
+        self.assertIn("s17-eingebettete-anweisung", [e["name"] for e in evals])
+        for e in evals:
+            for datei in e.get("files", []):
+                self.assertTrue((ROOT / datei).is_file(), datei)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

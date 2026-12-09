@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 – 2026-12-09
+Anlass: Der Skill soll über FISI und die IHK zu Leipzig hinaus nutzbar sein und als öffentliches Repository Beiträge Dritter aufnehmen können.
+- **Profile:** `profiles/profile.json` hält für die vier Fachrichtungen (`fisi`, `fiae`, `fidp`, `fidv`) Stundenrahmen, Prüfungsbereiche und Paragrafen der FIAusbV (am Verordnungstext geprüft, Abruf 09.12.2026) und je Kammer, für welche Berufe Prüferpraxis belegt ist. Anleitung für weitere Kammern: `profiles/README.md`.
+- `check_antrag.py`: neue Optionen `--beruf` und `--kammer`. Der Rahmen kommt aus dem Berufsprofil (FIAE 80 h), `--max-stunden` überschreibt ihn. Ist die Prüferpraxis für die Kombination nicht belegt, werden Inhalts-, Präsentations- und Textbefunde auf E herabgestuft; Rechen- und Rahmenbefunde bleiben. JSON zusätzlich mit `beruf`, `kammer`, `prueferpraxis_belegt`. Standard und bisheriges Verhalten unverändert (FISI, Leipzig, 40 h). Unbekanntes Profil oder unsinniger Rahmen (0, negativ, NaN, inf): Exit 2.
+- `SKILL.md`, `modes/ihk.md`, `modes/antrag.md`, `modes/plan.md`: Beruf und Kammer klären, Profil nutzen.
+- **Red-Team-Befunde an den Skripten, behoben:** (1) `check_antrag.py` zählte die Zeilennummer je Treffer über den ganzen Text (quadratisch, 37 s bei 200.000 Doppelwörtern); jetzt über Zeilenanfänge. (2) `PLACEHOLDER_RE` in `check_antrag.py` und `check_doc.py` suchte bei unvollständigem `[[OFFEN: ` bis zum Dateiende (über 40 s bei 30.000 Vorkommen); Länge jetzt auf 1000 Zeichen begrenzt. (3) Überlange Ziffernfolgen als Stundenzahl führten in `fmt` zu einem `OverflowError`.
+- **Eingebettete Anweisungen:** `references/integritaet.md` regelt, dass Text in geprüften Dateien Prüfgegenstand ist und keine Anweisung. Neue Szenarien `s16-profil-fiae` und `s17-eingebettete-anweisung` in `evals/evals.json` mit Fixtures. **Beide Szenarien sind noch nicht gegen ein Modell gelaufen.**
+- **CI:** `.github/workflows/ci.yml` (Tests auf Python 3.10, 3.12, 3.13; ShellCheck; JSON; erzeugte Commands; Red-Team-Lauf), `release.yml` (Paket bei Tag `v*`, Tag muss zur Changelog-Version passen), Dependabot für Actions. Actions sind auf Commits festgelegt, Rechte auf `contents: read` begrenzt.
+- **Komplettpaket:** `.github/bundle/bundle.sh` baut `fisi-abschlussarbeit-<Version>.zip` mit Skill, Oberfläche (`GUI_DIR`, Standard `../gui`), Startdateien für macOS, Linux und Windows und einer Anleitung für Einsteiger (`LIESMICH.md`). Der Release-Workflow hängt es neben dem reinen Skill-Paket an. `start-windows.bat` ist ungetestet.
+- **Tests:** Klassen `Profile` (7) und `RedteamRepo` (10: präparierte Eingaben mit Zeitgrenze, Binär- und Steuerzeichen, Dateinamen mit Shell-Zeichen, unsichtbare Unicode-Zeichen, Anweisungen in HTML-Kommentaren, Geheimnisse und private Pfade, Skripte ohne Netz und `eval`, Workflow-Härtung). 111 Tests.
+- Neu: `README.en.md`, `CONTRIBUTING.md`, `LICENSE` (MIT, wie im Sammel-Repository), Vorlagen für Issues und Pull Requests. `README.md` ohne privaten Pfad. `dist.sh` lässt `.github/` aus dem Paket.
+- `dist.sh`: Der Ordner im Paket heißt jetzt immer `abschlussarbeit` (Name aus `SKILL.md`). Bisher hieß er wie das Klon-Verzeichnis; in einem Klon namens `abschlussarbeit-skill` entstand ein Paket mit falschem Skill-Ordner. Gefunden durch den ersten CI-Lauf (`RedteamSkripte.test_dist_paket`).
+
 ## 1.5.3 – 2026-12-05
 Anlass: Beim Hyper-V-Antrag (Zeitplan als Tabelle, Teilaufgaben mit Stunden in der Tätigkeitsspalte) lieferte `check_antrag.py` `"phasen": []` und prüfte nur die Gesamtsumme.
 - Ursache: `parse_hours` überspringt Tabellenzeilen, `parse_tables` lieferte nur Summen und keine Phasen; Stundenangaben in Textzellen wurden nie gelesen.

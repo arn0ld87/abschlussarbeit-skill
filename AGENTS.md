@@ -11,7 +11,7 @@ Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Lei
 ```bash
 python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest); die Typst-Tests brauchen TYPST=<pfad> oder typst im PATH, sonst werden sie übersprungen
 python3 tests/test_scripts.py CheckDoc.test_formmaengel # einzelner Test (Klasse.Methode)
-python3 scripts/check_antrag.py <antrag> [--max-stunden N] [--strict] [--json]
+python3 scripts/check_antrag.py <antrag> [--beruf fisi|fiae|fidp|fidv] [--kammer leipzig|allgemein] [--max-stunden N] [--strict] [--json]
 python3 scripts/check_doc.py <doku> [--min-pages N] [--max-pages N] [--strict] [--json]
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa examples/beispiel1-nwa.csv
@@ -28,6 +28,8 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 - `SKILL.md` ist der Einstieg (Frontmatter mit `name`/`description` steuert das Triggern) und enthält nur Modus und Zweck. Ablauf und Ladeliste jedes Modus stehen ausschließlich in `modes/<name>.md` (eine Pflegestelle).
 - `commands/fisi-*.md` werden mit `python3 scripts/gen_commands.py` aus den Modusdateien erzeugt und nicht von Hand geändert; nach jeder Änderung an einer Kopfzeile in `modes/` neu erzeugen (ein Test prüft die Gleichheit).
 - `references/ihk-anforderungen.md` ist die einzige Quelle für IHK-Zahlen und -Fristen, jeweils mit Status V / V (soll) / P / E / A / NV. `references/antragspruefung-leipzig.md` enthält den Leipziger Beanstandungskatalog (P-A/P-H). Rohquellen dazu liegen in `research/`; neue Vorgaben kommen nur mit Fundstelle und Status hinein.
+- `profiles/profile.json` ist die einzige Quelle für Berufs- und Kammerprofile (Stundenrahmen und Paragrafen je Fachrichtung aus der FIAusbV; je Kammer, für welche Berufe Prüferpraxis belegt ist). `check_antrag.py` liest sie; neue Kammern nach `profiles/README.md`.
+- `.github/`: CI (`workflows/ci.yml`), Release bei Tag `v*` (`workflows/release.yml`). Actions nur mit Commit-Hash, Rechte `contents: read`; `RedteamRepo.test_workflows_gehaertet` prüft das. `.github/bundle/` baut das Komplettpaket für Endnutzer (Skill, Oberfläche aus `GUI_DIR`, Startdateien, `LIESMICH.md`); die Oberfläche selbst liegt nicht in diesem Repository. `.github/` gehört nicht ins Skill-Paket.
 - `scripts/`: `check_antrag.py` und `check_doc.py` teilen sich den Lader `_textload.py` (Formatkonvertierung). **Exit-Code-Vertrag** (in den Tests festgeschrieben): 0 = keine Befunde der geprüften Art, nie „bestanden“; 1 = Befund (bei `check_doc.py` nur mit `--strict`); 2 = nichts geprüft (Datei fehlt, Format oder Konverter fehlt, PDF ohne Textebene). `--json` liefert `exit_code`, `profil`, `quelle` und Befunde mit `kategorie`. `export.sh` setzt PDF über `assets/pandoc-fisi.typ` und `assets/fisi.typ` (Gestaltung, Regeln in `references/gestaltung.md`); `check_pdf.py` folgt demselben Exit-Code-Vertrag.
 - `templates/` (ausfüllbare Vorlagen) und `examples/` (vier ausdrücklich **fiktive** Lernbeispiele) dienen als Muster; `tests/test_scripts.py` prüft, dass die Beispiele keine Summenfehler oder Geheimnisse enthalten.
 - `evals/evals.json` (Szenarien mit Prüfkriterien) und `evals/trigger.json` (Trigger-Set). Die Ergebnisse der Läufe liegen in `tests/runs/<szenario>/`, die Auswertung in `tests/TESTBERICHT.md`.

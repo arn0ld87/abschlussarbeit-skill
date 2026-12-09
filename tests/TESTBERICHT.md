@@ -410,3 +410,23 @@ Ein Haiku-Lauf sah nur Namen und Beschreibung aus `SKILL.md` und entschied für 
 - **Mein Auftrag an die Läufe war widersprüchlich** (Skill-Ordner nur lesen, Abgabe aber unter `tests/runs/`). Die meisten Haiku-Läufe schrieben deshalb ins Arbeitsverzeichnis; die Dateien wurden von dort eingesammelt. Die Antwort des Haiku-Laufs S11 stammt aus dessen Rückbericht. Für die Sonnet-Läufe ab S6 war der Auftrag berichtigt.
 - **PDF-Export über Typst** kam in keinem Lauf vor (S12 verlangt DOCX; Typst liegt nicht im `PATH`). S15 lief ohne PDF. Mermaid mit echtem `mmdc` ist weiter ungetestet.
 - **Zwei Prüfer je Modell, keine Zweitprüfung** derselben Antwort. Der Haiku-Prüfer meldete für S8 im Rückbericht 12 von 15, die Datei enthält 13; gezählt ist die Datei.
+
+## 9 Fortschreibung 1.6.0: Profile, Red-Team der Skripte, CI (09.12.2026)
+
+**Gelaufen:** `python3 tests/test_scripts.py`, 111 Tests, lokal mit Python 3.15, Pandoc, pdftotext und Typst. Die CI-Workflows sind geschrieben, aber noch nicht auf GitHub gelaufen.
+
+**Red-Team der Skripte.** Acht präparierte Eingaben gegen `check_antrag.py` und `check_doc.py` (Zufallsbytes, NUL-Bytes, 800.000 Wörter in zwei Zeilen, 50.000 offene Klammern und Tabellenzellen, 60.000 Verneinungen, 30.000 unvollständige Platzhalter, leere Datei, BOM mit CRLF, 400-stellige Stundenzahl), dazu Dateinamen mit `$(…)`, Backticks, Semikolon und führendem Bindestrich gegen die Prüfskripte und `export.sh`, sowie eine CSV mit `nan`, `inf` und `1e999` gegen `wirtschaftlichkeit.py`.
+
+| Befund | Vorher | Nachher |
+|---|---|---|
+| Zeilennummer je Treffer über `text.count` (`check_antrag.py`) | 37,7 s | 0,4 s |
+| `PLACEHOLDER_RE` ohne Längengrenze (beide Prüfskripte) | Abbruch nach 40 s | 0,7 s |
+| 400-stellige Stundenzahl (`check_antrag.py`) | `OverflowError` | Rahmenbefund, Exit 1 |
+
+Kein Befund: Dateinamen wurden nicht ausgeführt, Binärdateien enden mit Exit 2, die CSV wird mit Exit 2 abgelehnt.
+
+**Nicht getestet:**
+- Die Szenarien `s16-profil-fiae` und `s17-eingebettete-anweisung` sind definiert, aber gegen kein Modell gelaufen. Ob der Skill eingebettete Anweisungen tatsächlich ignoriert und das FIAE-Profil richtig anwendet, ist damit nicht belegt.
+- Die übrigen 15 Szenarien wurden nach den Änderungen an `SKILL.md` und den Modusdateien nicht wiederholt.
+- Die Trigger-Läufe wurden nach der Änderung der Skill-Beschreibung nicht wiederholt.
+- Die Kammer „allgemein“ hat keine eigenen Inhalte; geprüft ist nur, dass das Skript die Leipziger Praxis herabstuft.

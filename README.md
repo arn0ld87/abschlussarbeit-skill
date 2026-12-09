@@ -1,5 +1,7 @@
 # Skill `abschlussarbeit`
 
+[![CI](https://github.com/arn0ld87/abschlussarbeit-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/arn0ld87/abschlussarbeit-skill/actions/workflows/ci.yml) · [English overview](README.en.md) · [Mitmachen](CONTRIBUTING.md)
+
 Begleiter für Fachinformatiker/-innen Systemintegration (Ausbildung und Umschulung, AO 2020) bei schulischen Facharbeiten, dem IHK-Abschlussprojekt und technischen Dokumentationen. Schwerpunkt sind die Vorgaben der IHK zu Leipzig, Stand 23.10.2026.
 
 Der Skill ist ein Arbeits-, Lern- und Review-Assistent. Projekte erfindet er nicht.
@@ -9,7 +11,8 @@ Der Skill ist ein Arbeits-, Lern- und Review-Assistent. Projekte erfindet er nic
 **Claude Code (persönlich, alle Projekte):**
 
 ```bash
-ln -s /Volumes/T7/Projekte/facharbeit/abschlussarbeit ~/.claude/skills/abschlussarbeit
+# im geklonten Ordner ausführen
+ln -s "$(pwd)" ~/.claude/skills/abschlussarbeit
 # optional: die Modi als echte Slash-Commands
 mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
 ```
@@ -79,7 +82,22 @@ python3 scripts/gen_commands.py --check   # commands/ gegen modes/ prüfen
 | 1 | Rechen- oder Rahmenbefund (Summenfehler, Rahmen überschritten, keine Stunden erkannt); mit `--strict` auch jeder Befund der Stufen P-A, P-H, V (Inhalt, Präsentationsmittel, Textfehler). Stufe E nie | nur mit `--strict`: offene Platzhalter oder mögliche Geheimnisse |
 | 2 | Eingabe-/Umgebungsfehler: nichts geprüft. Auch: PDF/DOCX ohne erkennbare Gesamtzeile | wie links |
 
-Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. Profil von `check_antrag.py`: FISI, IHK zu Leipzig, Rahmen 40 h; für andere Berufe/Kammern `--max-stunden` setzen. Weniger als der Rahmen ist kein Fehler.
+Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. Profil von `check_antrag.py`: Standard ist FISI, IHK zu Leipzig, Rahmen 40 h. Andere Fachrichtungen und Kammern über `--beruf fisi|fiae|fidp|fidv` und `--kammer leipzig|allgemein` (siehe Abschnitt „Profile“); `--max-stunden` überschreibt den Rahmen. Weniger als der Rahmen ist kein Fehler.
+
+## Profile: Fachrichtung und Kammer
+
+Der Skill trennt, was bundesweit gilt, von dem, was eine Kammer festlegt (`profiles/profile.json`, Anleitung in `profiles/README.md`).
+
+| Ebene | Inhalt | Stand |
+|---|---|---|
+| Beruf | Stundenrahmen, Prüfungsbereiche, Gewichtung, Paragrafen aus der FIAusbV 2020 | alle vier Fachrichtungen am Verordnungstext geprüft: Systemintegration (40 h), Anwendungsentwicklung (80 h), Daten- und Prozessanalyse (40 h), Digitale Vernetzung (40 h) |
+| Kammer | Seitenvorgaben, Fristen, Formvorgaben, Beanstandungspraxis der Prüfer | nur IHK zu Leipzig, Prüferpraxis nur für Systemintegration belegt |
+
+Für jede andere Kombination wendet der Skill die Verordnung an, kennzeichnet Kammerwerte als nicht verifiziert und stuft die Leipziger Prüferpraxis zur Empfehlung herab. Weitere Kammern sind willkommen: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```bash
+python3 scripts/check_antrag.py antrag.md --beruf fiae --kammer allgemein
+```
 
 ## Aufbau
 
