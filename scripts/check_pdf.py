@@ -7,18 +7,24 @@ Aufruf: check_pdf.py <datei.pdf> [--quelle datei.md] [--max-mb N] [--min-pages N
 Die Grenzwerte stehen in references/ihk-anforderungen.md §4 und werden hier nicht fest eingebaut:
 ohne --max-mb, --min-pages, --max-pages meldet das Skript nur die Messwerte.
 
-Exit-Code: 0 = keine Befunde der geprüften Art (nie „abgabefertig“), 1 = Befund (nur mit --strict),
-2 = nichts geprüft (Datei fehlt, keine PDF, pdfinfo/pdftotext fehlt).
+Exit-Code (Vertrag in scripts/_bericht.py): 0 = keine Befunde der geprüften Art (nie „abgabefertig“),
+1 = Befund (nur mit --strict), 2 = nichts geprüft (Datei fehlt, keine PDF, pdfinfo/pdftotext fehlt).
 Braucht poppler (pdfinfo, pdftotext, pdffonts).
 """
 import argparse
 import collections
-import json
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
+
+GRUENDE = {"strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
+SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
+           "Teile stehen in references/ihk-anforderungen.md §4.")
 
 A4 = (595.276, 841.89)
 FUSS = re.compile(r"Seite\s+(\d+)\s+von\s+(\d+)")
@@ -129,11 +135,7 @@ def main():
     a = ap.parse_args()
 
     def nichts(grund):
-        if a.json:
-            print(json.dumps({"exit_code": 2, "fehler": grund}, ensure_ascii=False))
-        else:
-            print(f"Nichts geprüft: {grund}", file=sys.stderr)
-        sys.exit(2)
+        sys.exit(nichts_geprueft(grund, a.json))
 
     pdf = Path(a.pdf)
     if not pdf.is_file():
@@ -148,21 +150,28 @@ def main():
     if a.quelle and not Path(a.quelle).is_file():
         nichts(f"Quelle nicht gefunden: {a.quelle}")
 
-    befunde, hinweise = [], []
+    befunde = []
+
+    def add(regel, text, gewicht="strict"):
+        befunde.append(Befund(regel, text, gewicht=gewicht))
+
+    def hinweis(regel, text):
+        add(regel, text, "hinweis")  # etwas war nicht prüfbar; ändert den Exit-Code nie
+
     seitenzahl = int(m.group(1))
     mb = pdf.stat().st_size / 1_000_000
     groesse = re.search(r"^Page size:\s+([\d.]+) x ([\d.]+)", info.stdout, re.M)
     fmt = (float(groesse.group(1)), float(groesse.group(2))) if groesse else None
     ist_a4 = bool(fmt) and abs(fmt[0] - A4[0]) < 1.5 and abs(fmt[1] - A4[1]) < 1.5
     if not ist_a4:
-        befunde.append({"kategorie": "format", "text": f"Seitenformat ist nicht A4 hoch: {fmt}"})
+        add("format.nicht_a4", f"Seitenformat ist nicht A4 hoch: {fmt}")
     alle = lauf("pdfinfo", "-f", "1", "-l", str(seitenzahl), str(pdf)).stdout
     abweichend = [z for z in re.findall(r"^Page\s+\d+ size:\s+([\d.]+ x [\d.]+)", alle, re.M)
                   if abs(float(z.split(" x ")[0]) - A4[0]) > 1.5 or abs(float(z.split(" x ")[1]) - A4[1]) > 1.5]
     if ist_a4 and abweichend:
-        befunde.append({"kategorie": "format", "text": f"{len(abweichend)} Seite(n) weichen von A4 hoch ab"})
+        add("format.seiten_abweichend", f"{len(abweichend)} Seite(n) weichen von A4 hoch ab")
     if a.max_mb is not None and mb > a.max_mb:
-        befunde.append({"kategorie": "groesse", "text": f"Datei hat {mb:.2f} MB, Grenze {a.max_mb:g} MB"})
+        add("groesse.ueberschritten", f"Datei hat {mb:.2f} MB, Grenze {a.max_mb:g} MB")
 
     schriften = []
     for z in lauf("pdffonts", str(pdf)).stdout.splitlines()[2:]:
@@ -171,20 +180,20 @@ def main():
             schriften.append({"name": re.sub(r"^[A-Z]{6}\+", "", m2.group(1).strip()), "eingebettet": m2.group(3) == "yes"})
     fehlend = sorted({s["name"] for s in schriften if not s["eingebettet"]})
     if fehlend:
-        befunde.append({"kategorie": "schrift", "text": "Nicht eingebettete Schriften: " + ", ".join(fehlend)})
+        add("schrift.nicht_eingebettet", "Nicht eingebettete Schriften: " + ", ".join(fehlend))
     if not schriften:
-        hinweise.append("Keine Schriften gefunden – die PDF enthält vermutlich nur Bilder (keine Textebene).")
+        hinweis("schrift.keine", "Keine Schriften gefunden – die PDF enthält vermutlich nur Bilder (keine Textebene).")
 
     text = lauf("pdftotext", "-layout", str(pdf), "-").stdout
     seiten = text.split("\f")[:seitenzahl]
     teile = teile_aus_fusszeilen(seiten)
     for i, t in enumerate(teile, 1):
         if t["summe_laut_fuss"] != t["seiten"]:
-            befunde.append({"kategorie": "zaehlung", "text": f"Teil {i} (PDF-Seiten {t['ab']}–{t['bis']}): Fußzeile nennt {t['summe_laut_fuss']} Seiten, gezählt {t['seiten']}"})
+            add("zaehlung.fusszeile", f"Teil {i} (PDF-Seiten {t['ab']}–{t['bis']}): Fußzeile nennt {t['summe_laut_fuss']} Seiten, gezählt {t['seiten']}")
     if not teile:
-        hinweise.append("Keine Fußzeile „Seite x von y“ gefunden – Teile und Seitenzählung nicht prüfbar.")
+        hinweis("zaehlung.keine_fusszeile", "Keine Fußzeile „Seite x von y“ gefunden – Teile und Seitenzählung nicht prüfbar.")
 
-    ergebnis = {"quelle": str(pdf), "seiten": seitenzahl, "mb": round(mb, 2), "a4": ist_a4,
+    ergebnis = {"seiten": seitenzahl, "mb": round(mb, 2), "a4": ist_a4,
                 "schriften": sorted({s["name"] for s in schriften}), "teile": teile}
 
     if a.quelle:
@@ -195,7 +204,7 @@ def main():
         ergebnis["woerter_fehlen"] = dict(sorted(fehlt.items()))
         if fehlt:
             liste = ", ".join(f"{w} ({n}×)" if n > 1 else w for w, n in sorted(fehlt.items())[:25])
-            befunde.append({"kategorie": "wortbestand", "text": f"{sum(fehlt.values())} Wort/Wörter der Quelle fehlen im PDF: {liste}"})
+            add("wortbestand.fehlt", f"{sum(fehlt.values())} Wort/Wörter der Quelle fehlen im PDF: {liste}")
         kapitel = ueberschrift_seiten(md, seiten)
         ergebnis["kapitel"] = kapitel
         nummeriert = [k for k in kapitel if re.match(r"\d", k["titel"]) and k["seite"]]
@@ -208,37 +217,28 @@ def main():
             umfang = ende - nummeriert[0]["seite"] + 1
             ergebnis["textteil"] = {"ab": nummeriert[0]["seite"], "bis": ende, "seiten": umfang}
             if a.max_pages is not None and umfang > a.max_pages:
-                befunde.append({"kategorie": "umfang", "text": f"Textteil hat {umfang} Seiten, Höchstwert {a.max_pages}"})
+                add("umfang.ueber", f"Textteil hat {umfang} Seiten, Höchstwert {a.max_pages}")
             if a.min_pages is not None and umfang < a.min_pages:
-                befunde.append({"kategorie": "umfang", "text": f"Textteil hat {umfang} Seiten, Mindestwert {a.min_pages}"})
+                add("umfang.unter", f"Textteil hat {umfang} Seiten, Mindestwert {a.min_pages}")
         elif a.min_pages is not None or a.max_pages is not None:
-            hinweise.append("Textteil nicht bestimmbar: keine nummerierte Überschrift der Ebene 1 im PDF gefunden.")
+            hinweis("umfang.nicht_bestimmbar", "Textteil nicht bestimmbar: keine nummerierte Überschrift der Ebene 1 im PDF gefunden.")
     elif a.min_pages is not None or a.max_pages is not None:
-        hinweise.append("--min-pages/--max-pages brauchen --quelle, um den Textteil abzugrenzen.")
+        hinweis("umfang.quelle_fehlt", "--min-pages/--max-pages brauchen --quelle, um den Textteil abzugrenzen.")
 
-    code = 1 if (befunde and a.strict) else 0
-    ergebnis.update({"exit_code": code, "befunde": befunde, "hinweise": hinweise})
-    if a.json:
-        print(json.dumps(ergebnis, ensure_ascii=False, indent=2))
-        sys.exit(code)
-
-    print(f"# PDF-Prüfung: {pdf.name}")
-    print(f"- Seiten gesamt: {seitenzahl} · Dateigröße: {mb:.2f} MB · Format: {'A4 hoch' if ist_a4 else fmt}")
-    print(f"- Schriften: {', '.join(ergebnis['schriften']) or 'keine'}" + ("" if fehlend else " (alle eingebettet)" if schriften else ""))
-    for i, t in enumerate(teile, 1):
-        print(f"- Teil {i} mit eigener Zählung: PDF-Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten")
+    kopf = [f"# PDF-Prüfung: {pdf.name}",
+            f"- Seiten gesamt: {seitenzahl} · Dateigröße: {mb:.2f} MB · Format: {'A4 hoch' if ist_a4 else fmt}",
+            f"- Schriften: {', '.join(ergebnis['schriften']) or 'keine'}"
+            + ("" if fehlend else " (alle eingebettet)" if schriften else "")]
+    kopf += [f"- Teil {i} mit eigener Zählung: PDF-Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten"
+             for i, t in enumerate(teile, 1)]
     if "textteil" in ergebnis:
         t = ergebnis["textteil"]
-        print(f"- Textteil (erste bis letzte nummerierte Hauptüberschrift): Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten")
+        kopf.append(f"- Textteil (erste bis letzte nummerierte Hauptüberschrift): Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten")
     if a.quelle:
-        print(f"- Wortbestand: {ergebnis['woerter_quelle']} Wörter in der Quelle, {sum(ergebnis['woerter_fehlen'].values())} fehlen im PDF")
-    print(f"\n## Befunde ({len(befunde)})")
-    for b in befunde:
-        print(f"- [{b['kategorie']}] {b['text']}")
-    for h in hinweise:
-        print(f"Hinweis: {h}")
-    print("\nHinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der Teile stehen in references/ihk-anforderungen.md §4.")
-    sys.exit(code)
+        kopf.append(f"- Wortbestand: {ergebnis['woerter_quelle']} Wörter in der Quelle, "
+                    f"{sum(ergebnis['woerter_fehlen'].values())} fehlen im PDF")
+    sys.exit(melde(befunde, datei=str(pdf), als_json=a.json, strict=a.strict, gruende=GRUENDE, schluss=SCHLUSS,
+                   quelle={"format": "PDF", "konvertiert": False, "warnungen": []}, kennzahlen=ergebnis, kopf=kopf))
 
 
 if __name__ == "__main__":

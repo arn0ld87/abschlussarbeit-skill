@@ -1,6 +1,7 @@
 # /fisi-review
 
-Zweck: Fachliches und formales Review einer Dokumentation (kein Projektantrag: dafür `/fisi-ihk`)
+Zweck: Fachliches und formales Review einer Dokumentation
+Nicht dafür: Projektantrag → `/fisi-ihk`
 Eingabe: <doku: .md, .docx, .odt, .pdf>
 Ohne Eingabe: nach der Datei fragen
 Lade: `references/qualitaetspruefung.md`, `references/checklisten.md`, `references/techcheck.md`, `references/schreibstil.md`; bei IHK-Dokumentation `references/ihk-anforderungen.md`, `references/integritaet.md`

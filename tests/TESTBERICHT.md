@@ -430,3 +430,17 @@ Kein Befund: Dateinamen wurden nicht ausgeführt, Binärdateien enden mit Exit 2
 - Die übrigen 15 Szenarien wurden nach den Änderungen an `SKILL.md` und den Modusdateien nicht wiederholt.
 - Die Trigger-Läufe wurden nach der Änderung der Skill-Beschreibung nicht wiederholt.
 - Die Kammer „allgemein“ hat keine eigenen Inhalte; geprüft ist nur, dass das Skript die Leipziger Praxis herabstuft.
+
+## 10 Fortschreibung 2.0.0: Umbau der Skripte (09.12.2026)
+
+**Gelaufen:** `python3 tests/test_scripts.py`, 127 Tests, lokal mit Python 3.15, Pandoc 3.14, pdftotext und Typst 0.15.1; kein Test übersprungen.
+
+**Verhaltensvergleich.** Vor dem Umbau wurden `check_antrag.py` (ohne Option, `--strict`, `--beruf fiae`, `--kammer allgemein`) und `check_doc.py` (ohne Option, `--strict`) mit `--json` über alle Dateien in `tests/fixtures/`, `examples/` und `templates/` ausgeführt (216 Läufe) und die Ergebnisse festgehalten. Nach jedem Schritt wurde die neue Ausgabe auf die alte Form zurückgeführt und verglichen: Exit-Code, Stufe, Kategorie, Zeile und Meldungstext jedes Befunds sowie Wortzahl und Seitenschätzung. Ergebnis nach dem letzten Umbauschritt: keine Abweichung. Nach dem Aufräumen der Vorlagen weichen 14 Läufe ab, alle erklärt: `templates/deckblatt.md` gibt es nicht mehr (6 Läufe), `templates/ihk-projektdokumentation.md` hat eine Zeile mehr, wodurch sich Zeilennummern um eins verschieben (6), und `templates/README.md` hat eine Tabellenzeile weniger (2, nur die Wortzahl). Die Vergleichsdateien liegen nicht im Repository.
+
+**Oberfläche.** Die 25 Tests aus `gui/tests/test_gui.py` laufen gegen diesen Stand des Skills.
+
+**Nicht getestet:**
+- Die drei gewollten Verhaltensänderungen (`1.200 h`, „Zwischensumme“, Codeblöcke im Antrag) sind nur durch je einen neuen Test belegt; in den 216 Vergleichsläufen kam keiner der Fälle vor.
+- `check_pdf.py` war nicht Teil des Vergleichs; belegt ist sein Verhalten durch die elf Tests der Klasse `TypstExport`.
+- Die Szenarien aus `evals/evals.json` und das Trigger-Set wurden nicht wiederholt. Geändert haben sich die Zweckzeilen der Modi, ein Satz zum Exit-Code in `SKILL.md` und die Beschreibungen der Commands.
+- `.github/install-export-tools.sh` lief nicht lokal (Linux-Pakete); ob die CI damit durchläuft, zeigt erst der Pull Request.

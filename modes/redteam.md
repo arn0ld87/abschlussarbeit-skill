@@ -1,6 +1,7 @@
 # /fisi-redteam
 
-Zweck: Härtester realistischer Prüfer: Widersprüche und Schwächen suchen
+Zweck: Besonders kritischer Prüfer, Widersprüche, Prüferfragen
+Nicht dafür: erstes Feedback auf einen Rohentwurf → `/fisi-review`
 Eingabe: <antrag oder doku>
 Ohne Eingabe: nach der Datei fragen
 Lade: `references/qualitaetspruefung.md`, `references/techcheck.md`, `references/wirtschaftlichkeit.md`, `references/schreibstil.md`; bei Prüfungsleistungen `references/integritaet.md`; bei einem Projektantrag statt der Rubrik `references/antragspruefung-leipzig.md`

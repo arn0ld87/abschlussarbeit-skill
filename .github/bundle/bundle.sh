@@ -10,18 +10,20 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 gui="${GUI_DIR:-$(dirname "$root")/gui}"
-version="$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' "$root/CHANGELOG.md" | head -1)"
-top="fisi-abschlussarbeit-${version:-dev}"
+dist="$root/scripts/dist.sh"
+version="$("$dist" --version 2>/dev/null || echo dev)"
+top="fisi-abschlussarbeit-$version"
 out="${1:-$(dirname "$root")/$top.zip}"
 case "$out" in /*) ;; *) out="$PWD/$out" ;; esac   # relatives Ziel gilt ab dem Aufrufverzeichnis
 
 fehler() { echo "$*" >&2; exit 2; }
 
+[[ -f "$root/SKILL.md" ]] || fehler "Skill nicht gefunden: $root (SKILL.md fehlt)."
+skill="$("$dist" --name)" || fehler "Skill-Name nicht lesbar."
 for tool in rsync zip unzip; do
   command -v "$tool" >/dev/null || fehler "$tool nicht gefunden."
 done
 [[ -f "$gui/fisi-gui.py" ]] || fehler "Oberfläche nicht gefunden: $gui (fisi-gui.py fehlt). Pfad mit GUI_DIR=<Ordner> angeben."
-[[ -f "$root/SKILL.md" ]] || fehler "Skill nicht gefunden: $root (SKILL.md fehlt)."
 for f in LIESMICH.md start-mac.command start-linux.sh start-windows.bat; do
   [[ -f "$here/$f" ]] || fehler "Datei fehlt: $here/$f"
 done
@@ -34,11 +36,11 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/$top"
 
-# Skill: gleiche Ausschlüsse wie scripts/dist.sh, Stand des Arbeitsverzeichnisses
-rsync -a \
-  --exclude '/.git' --exclude '/.github' --exclude '/.claude' --exclude '/.gitignore' \
-  --exclude '/tests/runs' --exclude '__pycache__' --exclude '*.pyc' --exclude '.DS_Store' \
-  "$root/" "$stage/$top/abschlussarbeit/"
+# Skill: genau das Paket aus scripts/dist.sh, damit es nur eine Definition des Inhalts gibt
+"$dist" "$stage/skill.zip" >/dev/null
+unzip -q "$stage/skill.zip" -d "$stage/$top"
+rm "$stage/skill.zip"
+[[ -f "$stage/$top/$skill/SKILL.md" ]] || fehler "Skill-Paket unvollständig: $skill/SKILL.md fehlt."
 
 # Oberfläche: ohne Tests, Caches und Git-Dateien
 rsync -a \

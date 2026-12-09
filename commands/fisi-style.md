@@ -1,5 +1,5 @@
 ---
-description: Vorhandenen Text sprachlich überarbeiten, ohne Inhalt, Zahlen und Fachbegriffe zu ändern (Skill abschlussarbeit)
+description: Vorhandenen Text sprachlich überarbeiten, Fakten unverändert (Skill abschlussarbeit)
 argument-hint: <datei oder eingefügter Absatz>
 ---
 

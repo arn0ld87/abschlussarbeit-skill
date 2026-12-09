@@ -1,5 +1,5 @@
 ---
-description: Thema, Projektidee, Machbarkeit, Gliederung und Zeitplan klären (Skill abschlussarbeit)
+description: Thema, Projektidee, Machbarkeit, Gliederung, Zeitplan (Skill abschlussarbeit)
 argument-hint: "[Thema, Idee oder Notizen]"
 ---
 

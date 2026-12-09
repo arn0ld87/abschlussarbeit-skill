@@ -1,5 +1,5 @@
 ---
-description: "Abschlusskontrolle vor der Abgabe: Skripte, PDF-Fakten und Pflichtteile in einem Durchgang (Skill abschlussarbeit)"
+description: "Abschlusskontrolle vor der Abgabe, „abgabebereit: ja/nein“ (Skill abschlussarbeit)"
 argument-hint: <doku.md> [doku.pdf]
 ---
 

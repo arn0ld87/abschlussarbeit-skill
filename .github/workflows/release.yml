@@ -22,8 +22,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install converters (pandoc, pdftotext)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq pandoc poppler-utils zip
+      - name: Install export tools (pandoc, typst, pdftotext, zip)
+        run: abschlussarbeit/.github/install-export-tools.sh
       - name: Tests must pass before a release
         working-directory: abschlussarbeit
         run: python3 tests/test_scripts.py
@@ -32,7 +32,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version="$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' CHANGELOG.md | head -1)"
+          version="$(scripts/dist.sh --version)"
           [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match CHANGELOG version $version"; exit 1; }
       - name: Build package
         working-directory: abschlussarbeit

@@ -1,5 +1,5 @@
 ---
-description: Technische Aussagen, Konfigurationen, Rechnungen und Architektur prüfen (Skill abschlussarbeit)
+description: Technische Aussagen, Konfigurationen, Rechnungen, Architektur (Skill abschlussarbeit)
 argument-hint: <datei oder eingefügter Abschnitt>
 ---
 

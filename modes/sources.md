@@ -1,6 +1,6 @@
 # /fisi-sources
 
-Zweck: Quellen, Zitate und Aktualität prüfen
+Zweck: Quellen, Zitate, Aktualität
 Eingabe: <datei oder Quellenliste>
 Ohne Eingabe: nach der Datei oder der Quellenliste fragen
 Lade: `references/quellen.md`

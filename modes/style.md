@@ -1,6 +1,7 @@
 # /fisi-style
 
-Zweck: Vorhandenen Text sprachlich überarbeiten, ohne Inhalt, Zahlen und Fachbegriffe zu ändern
+Zweck: Vorhandenen Text sprachlich überarbeiten, Fakten unverändert
+Nicht dafür: fehlenden Inhalt ergänzen → `/fisi-write`
 Eingabe: <datei oder eingefügter Absatz>
 Ohne Eingabe: nach dem Text fragen
 Lade: `references/schreibstil.md`, `references/integritaet.md`; bei Zahlen `references/zahlen-einheiten.md`

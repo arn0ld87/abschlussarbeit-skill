@@ -34,10 +34,17 @@ def export(quelle, fmt, ziel, **env):
                           capture_output=True, text=True, env=e)
 
 
+def funde(r, praefix):
+    """Befunde, deren Regel-ID mit praefix beginnt („geheimnis.“, „rechnen.summenzeile“)."""
+    return [f for f in r["befunde"] if f["regel"].startswith(praefix)]
+
+
+def zeilen(r, praefix):
+    return [f["zeile"] for f in funde(r, praefix)]
+
+
 def check(name):
-    out = subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(FIX / name), "--json"],
-                         capture_output=True, text=True, check=True).stdout
-    return json.loads(out)
+    return doc(FIX / name)[1]
 
 
 def wirt(*args):
@@ -48,39 +55,38 @@ def wirt(*args):
 class CheckDoc(unittest.TestCase):
     def test_techfehler(self):
         r = check("techfehler-doku.md")
-        self.assertTrue(any(s["expected"] == 41 for s in r["sum_mismatches"]), "Zeitplan-Summe 41≠40")
-        self.assertTrue(r["secrets"], "Passwort im Klartext")
-        hits = " ".join(p["match"] for p in r["phrases"])
+        self.assertTrue(any(s["daten"]["berechnet"] == 41 for s in funde(r, "rechnen.summenzeile")), "Zeitplan-Summe 41≠40")
+        self.assertTrue(funde(r, "geheimnis."), "Passwort im Klartext")
+        hits = " ".join(p["daten"]["treffer"] for p in funde(r, "floskel."))
         for w in ["heutigen digitalen welt", "entscheidende rolle", "vollumfänglich", "zukunftssicher"]:
             self.assertIn(w, hits)
 
     def test_schwacher_antrag(self):
         r = check("schwacher-antrag.md")
-        self.assertTrue(any(s["expected"] == 37 for s in r["sum_mismatches"]))
+        self.assertTrue(any(s["daten"]["berechnet"] == 37 for s in funde(r, "rechnen.summenzeile")))
 
     def test_formmaengel(self):
         r = check("gute-doku-formmaengel.md")
-        issues = " ".join(h["issue"] for h in r["heading_issues"])
-        self.assertIn("2 → 4", issues)
-        self.assertIn("6 → 8", issues)
-        self.assertIn("nur ein Unterkapitel", issues)
-        fig = " ".join(h["issue"] for h in r["figure_table_issues"])
-        self.assertIn("Bild ohne Beschriftung", fig)
-        self.assertIn("Abb. 2", fig)
-        self.assertEqual(len(r["placeholders"]), 1)
-        self.assertFalse(r["sum_mismatches"], "Summe 39 ist korrekt")
+        spruenge = " ".join(h["befund"] for h in funde(r, "gliederung.sprung"))
+        self.assertIn("2 → 4", spruenge)
+        self.assertIn("6 → 8", spruenge)
+        self.assertTrue(funde(r, "gliederung.einzelnes_unterkapitel"))
+        self.assertTrue(funde(r, "abbildung.ohne_beschriftung"))
+        self.assertIn("Abb. 2", " ".join(h["befund"] for h in funde(r, "abbildung.")))
+        self.assertEqual(len(funde(r, "platzhalter.")), 1)
+        self.assertFalse(funde(r, "rechnen."), "Summe 39 ist korrekt")
 
     def test_ki_text(self):
         r = check("ki-text-ohne-nachweise.md")
-        self.assertGreaterEqual(len(r["unsupported_claims"]), 3)
-        self.assertGreaterEqual(len(r["phrases"]), 5)
+        behauptungen = [f for f in funde(r, "beleg.") if f["regel"] != "beleg.absatz"]
+        self.assertGreaterEqual(len(behauptungen), 3)
+        self.assertGreaterEqual(len(funde(r, "floskel.")), 5)
 
     def test_beispiele_sauber(self):
         for f in (ROOT / "examples").glob("*.md"):
-            out = json.loads(subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(f), "--json"],
-                                            capture_output=True, text=True, check=True).stdout)
-            self.assertFalse(out["sum_mismatches"], f.name)
-            self.assertFalse(out["secrets"], f.name)
+            code, out = doc(f, "--strict")
+            self.assertFalse(funde(out, "rechnen."), f.name)
+            self.assertFalse(funde(out, "geheimnis."), f.name)
 
 
 def antrag(path, *extra):
@@ -94,14 +100,99 @@ def antrag(path, *extra):
 def doc(path, *extra):
     p = subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(path), "--json", *extra],
                        capture_output=True, text=True)
-    return p.returncode, json.loads(p.stdout)
+    out = json.loads(p.stdout)
+    assert out["exit_code"] == p.returncode, "JSON-exit_code muss dem Prozess-Exit-Code entsprechen"
+    return p.returncode, out
 
 
 def befund_text(r):
     return " ".join(f["befund"] for f in r["befunde"])
 
 
+def regeln(r):
+    """Regel-IDs der Befunde: Tests erkennen Befunde daran, nicht am Wortlaut."""
+    return [f["regel"] for f in r["befunde"]]
+
+
 GOOD = (FIX / "antrag-gut-liste.md").read_text(encoding="utf-8")
+
+
+class Bericht(unittest.TestCase):
+    """Gemeinsamer Ausgabevertrag der Prüfskripte (scripts/_bericht.py)."""
+
+    UMSCHLAG = {"datei", "exit_code", "exit_grund", "profil", "quelle", "befunde"}
+    BEFUND = {"regel", "kategorie", "stufe", "gewicht", "zeile", "stelle", "befund", "hinweise"}
+
+    def test_json_umschlag_und_befundform(self):
+        laeufe = [antrag(FIX / "schwacher-antrag.md", "--kammer", "allgemein")[1],
+                  doc(FIX / "techfehler-doku.md")[1], doc(FIX / "gute-doku-formmaengel.md", "--min-pages", "15")[1]]
+        for r in laeufe:
+            self.assertLessEqual(self.UMSCHLAG, set(r))
+            self.assertEqual(set(r["quelle"]), {"format", "konvertiert", "warnungen"})
+            self.assertTrue(r["befunde"])
+            for b in r["befunde"]:
+                self.assertLessEqual(self.BEFUND, set(b), b)
+                self.assertLessEqual(set(b) - self.BEFUND, {"stufe_katalog", "herkunft", "daten"}, b)
+                self.assertRegex(b["regel"], r"^[a-z_]+\.[a-z_]+$")
+                self.assertEqual(b["regel"].split(".")[0], b["kategorie"])
+                self.assertIn(b["gewicht"], ("immer", "strict", "hinweis"))
+        self.assertIsNone(laeufe[1]["profil"], "check_doc.py kennt kein Profil")
+        self.assertEqual({b["stufe"] for b in laeufe[1]["befunde"]}, {""}, "keine Stufe ohne Beleg")
+
+    def test_exit_code_folgt_dem_gewicht(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from _bericht import Befund, exit_stand
+        hinweis, strikt, immer = (Befund("x.y", "t", gewicht=g) for g in ("hinweis", "strict", "immer"))
+        self.assertEqual(exit_stand([], True), (0, "ok"))
+        self.assertEqual(exit_stand([hinweis], True), (0, "ok"))
+        self.assertEqual(exit_stand([hinweis, strikt], False), (0, "ok"))
+        self.assertEqual(exit_stand([hinweis, strikt], True), (1, "strict"))
+        self.assertEqual(exit_stand([strikt, immer], False), (1, "immer"))
+
+    def test_nichts_geprueft_ist_bei_allen_gleich(self):
+        for skript in ("check_antrag.py", "check_doc.py", "check_pdf.py"):
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf", "--json"],
+                               capture_output=True, text=True)
+            self.assertEqual((p.returncode, set(json.loads(p.stdout))), (2, {"exit_code", "fehler"}), skript)
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2, skript)
+            self.assertIn("Es wurde nichts geprüft (Exit-Code 2)", p.stderr, skript)
+
+
+class Markdown(unittest.TestCase):
+    """scripts/_markdown.py direkt, ohne Umweg über ein Prüfskript."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import _markdown
+        cls.md = _markdown
+
+    def test_zahl_deutsche_schreibweise(self):
+        faelle = {"8": 8, "7,5": 7.5, "1.5": 1.5, "1.200": 1200, "1.200,50 €": 1200.5, "ca. 2 h": 2, "2 Std.": 2,
+                  "**40**": 40, "-3": -3, "1 890": 1890, "abc": None, "": None, "1.2.3": None, "8 von 10": None}
+        for text, erwartet in faelle.items():
+            self.assertEqual(self.md.zahl(text), erwartet, text)
+
+    def test_summenart(self):
+        faelle = {"Summe": "gesamt", "**Gesamt**": "gesamt", "Σ": "gesamt", "Gesamtkosten": "gesamt",
+                  "Zwischensumme": "teil", "Teilsumme Phase 1": "teil", "Gesamttest": None, "Analyse": None}
+        for zelle, erwartet in faelle.items():
+            self.assertEqual(self.md.summenart(zelle), erwartet, zelle)
+
+    def test_zeilen_tabellen_platzhalter(self):
+        dok = self.md.aus_text("---\ntitle: T\n---\n# 1 A\n\n| P | h |\n|---|---|\n| x | 2 |\n\n```\n| kein | Tabellenkopf |\n"
+                               "[[OFFEN: im Code]]\n```\n\n[[PRUEFEN: zwei\nZeilen]]\n")
+        self.assertEqual([z.nr for z in dok.zeilen if z.kopf], [1, 2, 3])
+        self.assertEqual([z.nr for z in dok.zeilen if z.code], [10, 11, 12, 13])
+        self.assertEqual([(t.kopf, t.zeilen, t.trennzeile) for t in dok.tabellen],
+                         [((6, ["P", "h"]), [(8, ["x", "2"])], True)])
+        self.assertEqual([(p.zeile, p.typ) for p in dok.platzhalter], [(12, "OFFEN"), (15, "PRÜFEN")])
+        self.assertEqual(dok.ohne_code().text.splitlines()[11], "", "Codezeilen geleert, Zeilennummern bleiben")
+        self.assertEqual(len(dok.ohne_code().zeilen), len(dok.zeilen))
+        kommentiert = self.md.aus_text("a\n<!-- x\ny -->\nb [[OFFEN: z]]\n").ohne_kommentare()
+        self.assertEqual(kommentiert.platzhalter[0].zeile, 4)
 
 
 class CheckAntrag(unittest.TestCase):
@@ -112,18 +203,62 @@ class CheckAntrag(unittest.TestCase):
         text = befund_text(r)
         self.assertEqual(code, 1)
         self.assertIn("12 h, die Teilaufgaben ergeben 11 h", text)
-        self.assertIn("Mehrere Gesamtsummen", text)
-        self.assertIn("Feld „7. Anlagen“ ist leer", text)
-        stufen = {f["befund"]: f["stufe"] for f in r["befunde"]}
-        self.assertEqual(stufen["Feld „7. Anlagen“ ist leer."], "E", "leeres Feld steht nicht im L-CL-Katalog")
-        self.assertTrue(all(s == "E" for b, s in stufen.items() if b.startswith("Mehrere Gesamtsummen")))
-        for w in ["Mobile Geräte", "Kein Internet/WLAN", "Testdokumentation", "Mengengerüst"]:
-            self.assertIn(w, text)
+        stufen = {f["regel"]: f["stufe"] for f in r["befunde"]}
+        self.assertEqual(stufen["leeres_feld.abschnitt"], "E", "leeres Feld steht nicht im L-CL-Katalog")
+        self.assertEqual(stufen["rechnen.mehrere_summen"], "E")
+        self.assertEqual([(f["stelle"], f["zeile"] > 0) for f in r["befunde"] if f["kategorie"] == "leeres_feld"],
+                         [("7. Anlagen", True)])
+        for regel in ["praesentation.mobilgeraet", "praesentation.netz", "inhalt.testdoku", "inhalt.mengengeruest"]:
+            self.assertIn(regel, stufen)
         self.assertEqual(r["gesamt_stunden"], 40)
+
+    def test_regel_ids_sind_stabil_und_wohlgeformt(self):
+        for f in (FIX / "antrag-listenformat-fehler.md", FIX / "schwacher-antrag.md", FIX / "antrag-zweifel-umbruch.md"):
+            _, r = antrag(f)
+            for b in r["befunde"]:
+                self.assertRegex(b["regel"], r"^[a-z_]+\.[a-z_]+$")
+                self.assertEqual(b["regel"].split(".")[0], b["kategorie"])
+                self.assertIsInstance(b["hinweise"], list)
+                self.assertTrue(b["zeile"] is None or isinstance(b["zeile"], int))
+                self.assertNotRegex(b["stelle"], r"^Zeile \d", "die Zeile steht im Feld zeile")
+
+    # --- Verhalten seit dem gemeinsamen Dokument-Modul (2.0.0) -------------------------
+    def test_tausenderpunkt_in_stunden_faellt_auf(self):
+        code, r = antrag_text("# Antrag\n\nAnalyse – 1.200 Stunden\nGesamt: 1.200 Stunden\n")
+        self.assertEqual((code, r["gesamt_stunden"]), (1, 1200), "1.200 ist in deutscher Schreibweise 1200, nicht 1,2")
+        self.assertIn("rahmen.ueberschritten", regeln(r))
+        _, r = antrag_text("# Antrag\n\nAnalyse – 7,5 Stunden\nUmsetzung – 2.5 h\nGesamt: 10 Stunden\n")
+        self.assertEqual(([p["stunden"] for p in r["phasen"]], regeln(r).count("rechnen.gesamtsumme")), ([7.5, 2.5], 0))
+
+    def test_zwischensumme_ist_keine_phase(self):
+        tab = ("# Antrag\n\n| Phase | Stunden |\n|---|---|\n| Analyse | 8 |\n| Entwurf | 4 |\n| Zwischensumme | 12 |\n"
+               "| Umsetzung | 28 |\n| Summe | 40 |\n")
+        code, r = antrag_text(tab)
+        self.assertEqual((code, r["gesamt_stunden"], [p["text"] for p in r["phasen"]]),
+                         (0, 40, ["Analyse", "Entwurf", "Umsetzung"]), befund_text(r))
+        code, r = antrag_text("# Antrag\n\nAnalyse – 8 Stunden\nEntwurf – 4 Stunden\nZwischensumme: 12 Stunden\n"
+                              "Umsetzung – 28 Stunden\nGesamt: 40 Stunden\n")
+        self.assertEqual((code, len(r["phasen"]), len(r["gesamtzeilen"])), (0, 3, 1), befund_text(r))
+
+    def test_codeblock_ist_kein_antragstext(self):
+        text = ("# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 32 Stunden\n\n```\nbackup --keep 12 Stunden\n"
+                "Test – 5 Stunden\n```\n\nGesamt: 40 Stunden\n")
+        code, r = antrag_text(text)
+        self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
+
+    def test_jede_regel_nennt_ihre_herkunft(self):
+        erlaubt = {"rechnen": {"arithmetik"}, "rahmen": {"verordnung"}, "inhalt": {"prueferpraxis", "verordnung"},
+                   "praesentation": {"prueferpraxis"}, "text": {"prueferpraxis", "heuristik"}, "leeres_feld": {"heuristik"}}
+        gesehen = set()
+        for f in (FIX / "antrag-listenformat-fehler.md", FIX / "schwacher-antrag.md", FIX / "antrag-fiae-70h.md"):
+            for b in antrag(f)[1]["befunde"]:
+                self.assertIn(b["herkunft"], erlaubt[b["kategorie"]], b)
+                gesehen.add(b["kategorie"])
+        self.assertGreaterEqual(gesehen, {"rechnen", "rahmen", "inhalt", "praesentation"})
 
     def test_puffer_stimmig(self):
         _, r = antrag(FIX / "antrag-listenformat-fehler.md")
-        self.assertNotIn("passt nicht zu den Phasen", befund_text(r))
+        self.assertNotIn("rechnen.gesamtsumme", regeln(r))
 
     def test_tabelle_summe(self):
         code, r = antrag(FIX / "schwacher-antrag.md")
@@ -185,7 +320,7 @@ class CheckAntrag(unittest.TestCase):
         try:
             code, r = antrag(p)
             self.assertEqual(code, 1)
-            self.assertTrue(any(f["stufe"] == "P-A" and "überschreitet" in f["befund"] for f in r["befunde"]))
+            self.assertTrue(any(f["stufe"] == "P-A" and f["regel"] == "rahmen.ueberschritten" for f in r["befunde"]))
         finally:
             p.unlink()
 
@@ -309,7 +444,7 @@ class CheckDocFormate(unittest.TestCase):
             code, r = doc(docx)
             self.assertEqual(code, 0)
             self.assertTrue(r["quelle"]["konvertiert"])
-            self.assertTrue(r["secrets"], "Klartext-Passwort auch nach DOCX-Konvertierung gefunden")
+            self.assertTrue(funde(r, "geheimnis."), "Klartext-Passwort auch nach DOCX-Konvertierung gefunden")
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf(self):
@@ -321,7 +456,7 @@ class CheckDocFormate(unittest.TestCase):
             code, res = doc(pdf)
             self.assertEqual(code, 0)
             self.assertEqual(res["quelle"]["format"], "PDF")
-            self.assertTrue(res["secrets"])
+            self.assertTrue(funde(res, "geheimnis."))
 
 
 class Wirtschaftlichkeit(unittest.TestCase):
@@ -369,7 +504,7 @@ class AuditBefunde(unittest.TestCase):
         kats = [f["kategorie"] for f in r["befunde"]]
         self.assertNotIn("praesentation", kats, befund_text(r))
         self.assertNotIn("leeres_feld", kats, befund_text(r))
-        self.assertNotIn("Zweifel", befund_text(r))
+        self.assertNotIn("text.zweifel", regeln(r))
 
     def test_verneinte_praesentationsmittel(self):
         kopf = "# Antrag\n\n## Zeitplan\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n\n## Präsentationsmittel\n"
@@ -386,7 +521,7 @@ class AuditBefunde(unittest.TestCase):
         self.assertEqual(r["gesamt_stunden"], 28)
         self.assertFalse([f for f in r["befunde"] if f["kategorie"] == "rechnen"], befund_text(r))
         _, r = antrag_text(tab.replace("| Anforderungen | 3 |", "| Anforderungen | 2 |"))
-        self.assertTrue(any("Analyse" in f["befund"] and f["kategorie"] == "rechnen" for f in r["befunde"]),
+        self.assertTrue(any("Analyse" in f["befund"] and f["regel"] == "rechnen.tabelle_phase" for f in r["befunde"]),
                         "Zwischensumme 8 h gegen Unterzeilen 7 h muss auffallen")
 
     def test_intern_extern_wortgrenze(self):
@@ -400,10 +535,10 @@ class AuditBefunde(unittest.TestCase):
 
     def _pm(self, satz):
         _, r = antrag_text(self.PM_KOPF + satz + "\n")
-        return sorted(f["befund"][:6] for f in r["befunde"] if f["kategorie"] == "praesentation")
+        return sorted(f["regel"] for f in r["befunde"] if f["kategorie"] == "praesentation")
 
     def test_praesentationsmittel_verneinung_gegenfaelle(self):
-        mobil, netz = "Mobile", "Kein I"
+        mobil, netz = "praesentation.mobilgeraet", "praesentation.netz"
         faelle = {
             # verneint: kein Befund
             "Kein Smartphone, Handy oder Tablet.": [],
@@ -463,7 +598,7 @@ class AuditBefunde(unittest.TestCase):
             f = Path(d) / "s.md"
             f.write_text("# 1 Test\n\n" + "\n\n".join(funde + verweise) + "\n", encoding="utf-8")
             _, r = doc(f)
-            self.assertEqual([s["line"] for s in r["secrets"]], [3, 5, 7], r["secrets"])
+            self.assertEqual(zeilen(r, "geheimnis."), [3, 5, 7], r["befunde"])
 
     # --- check_antrag.py: keine stillen Falschwerte bei extrahiertem Text (P0-4) ---------
     def test_extrahierter_text_ohne_gesamtzeile_ist_nicht_belastbar(self):
@@ -474,28 +609,38 @@ class AuditBefunde(unittest.TestCase):
                    "             Ausgangswerte einrichten und auswerten (2 h)        6\n"
                    "Umsetzung    Installation                                       34\n"
                    "Summe                                                           40\n")
-        r = check_antrag.analyse(pdftext, 40.0)
+        profil = check_antrag.lade_profil()
+        _, r = check_antrag.pruefe(pdftext, profil)
         self.assertEqual(r["gesamt_stunden"], 40, "die Zeile „Summe 40“ ist eine Gesamtzeile, auch ohne Einheit")
-        self.assertTrue(check_antrag.rechnung_belastbar(r, converted=True))
-        ohne = check_antrag.analyse(pdftext.replace("Summe ", "      "), 40.0)
-        self.assertFalse(check_antrag.rechnung_belastbar(ohne, converted=True))
-        self.assertTrue(check_antrag.rechnung_belastbar(ohne, converted=False))
-        gut = check_antrag.analyse(GOOD, 40.0)
-        self.assertTrue(check_antrag.rechnung_belastbar(gut, converted=True))
+        self.assertTrue(check_antrag.rechnung_belastbar(r, konvertiert=True))
+        _, ohne = check_antrag.pruefe(pdftext.replace("Summe ", "      "), profil)
+        self.assertFalse(check_antrag.rechnung_belastbar(ohne, konvertiert=True))
+        self.assertTrue(check_antrag.rechnung_belastbar(ohne, konvertiert=False))
+        _, gut = check_antrag.pruefe(GOOD, profil)
+        self.assertTrue(check_antrag.rechnung_belastbar(gut, konvertiert=True))
 
     def test_pdf_rechenbefunde_sind_nur_hinweise(self):
         sys.path.insert(0, str(ROOT / "scripts"))
         import check_antrag
         pdftext = ("Analyse – 10 Stunden\n- Ist-Aufnahme (4 h)\nUmsetzung – 20 Stunden\n"
                    "Puffer                Reserve für Fehler (2 h)\nGesamt: 20 Stunden\n")
-        roh = check_antrag.analyse(pdftext, 40.0)["befunde"]
-        self.assertEqual(check_antrag.exit_code(roh, False)[0], 1)
-        ab = check_antrag.pdf_abwerten(roh)
-        self.assertEqual(check_antrag.exit_code(ab, False)[0], 0)
-        self.assertTrue(all(f["stufe"] == "E" and "am Original prüfen" in f["befund"]
-                            for f in ab if f["kategorie"] == "rechnen"))
-        zuviel = check_antrag.pdf_abwerten(check_antrag.analyse("Gesamt: 48 Stunden\n", 40.0)["befunde"])
-        self.assertEqual(check_antrag.exit_code(zuviel, False)[0], 1, "Rahmenüberschreitung bleibt P-A")
+        from _bericht import exit_stand
+        from _markdown import aus_text
+        profil = check_antrag.lade_profil()
+
+        def lauf(text, fmt):
+            befunde, _ = check_antrag.pruefe(aus_text(text, fmt), profil)
+            return exit_stand(befunde, False)[0], befunde
+
+        code, roh = lauf(pdftext, "md")
+        self.assertEqual(code, 1)
+        self.assertIn("rechnen.puffer_fehlt", [f.regel for f in roh])
+        code, ab = lauf(pdftext, "PDF")
+        self.assertEqual(code, 0)
+        self.assertTrue(all(f.stufe == "E" and f.stufe_katalog == "P-H" and f.hinweise == ["pdf_unsicher"]
+                            for f in ab if f.kategorie == "rechnen"))
+        self.assertNotIn("rechnen.puffer_fehlt", [f.regel for f in ab], "ohne Tabellenstruktur nicht belastbar")
+        self.assertEqual(lauf("Gesamt: 48 Stunden\n", "PDF")[0], 1, "Rahmenüberschreitung bleibt P-A")
 
     # --- wirtschaftlichkeit.py (P0-6) ----------------------------------------------------
     def test_kosten_tausenderpunkt(self):
@@ -532,16 +677,15 @@ class AuditBefunde(unittest.TestCase):
             f.write_text("# 1 Test\n\nDas Kennwort: Sommer2026! steht im <Tresor>.\n\n"
                          "Passwort: <im Passwortmanager>\n\nToken: `[[OFFEN: Ablageort]]`\n", encoding="utf-8")
             _, r = doc(f)
-            self.assertEqual([s["line"] for s in r["secrets"]], [3], r["secrets"])
+            self.assertEqual(zeilen(r, "geheimnis."), [3], r["befunde"])
 
     def test_vorlage_doku_ohne_gliederungsbefund(self):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
-        self.assertEqual(r["heading_issues"], [])
+        self.assertEqual(funde(r, "gliederung."), [])
 
     def test_min_pages(self):
         _, r = doc(FIX / "gute-doku-formmaengel.md", "--min-pages", "15")
-        self.assertIn("length_warning", r)
-        self.assertIn("unter", r["length_warning"])
+        self.assertEqual([f["regel"] for f in funde(r, "umfang.")], ["umfang.unter"])
 
     # --- export.sh (P0-1, P0-2, P2-6) ----------------------------------------------------
     def test_export_ohne_toten_mermaid_zweig(self):
@@ -584,26 +728,27 @@ class RedteamSkripte(unittest.TestCase):
 
     # --- check_doc.py: Geheimnisse (S1–S4, S7) -------------------------------------------
     def test_geheimnisse_in_ueblichen_schreibweisen(self):
-        funde = ["MYSQL_ROOT_PASSWORD: Sommer2026!", "DB_PASSWORD=Sommer2026!", "**Passwort:** Sommer2026!",
+        treffer = ["MYSQL_ROOT_PASSWORD: Sommer2026!", "DB_PASSWORD=Sommer2026!", "**Passwort:** Sommer2026!",
                  "**Kennwort**: Sommer2026!", "Zugang: https://admin:Sommer2026!@host.example.org/",
                  "API_KEY_PROD = abcd1234efgh"]
         harmlos = ["Passwort: siehe Passwortmanager", "Passwort: mindestens 12 Zeichen", "Token: keiner",
                    "Secret: none", "Passwortrichtlinie: Länge vor Komplexität", "Passwortmanager: Eintrag „PBS“",
                    "Quelle: https://example.org/pfad:8443/seite", "DB_PASSWORD=${DB_PASSWORD}"]
-        _, r = doc_text("# 1 Test\n\n" + "\n\n".join(funde + harmlos) + "\n")
-        self.assertEqual([s["line"] for s in r["secrets"]], [3 + 2 * i for i in range(len(funde))], r["secrets"])
+        _, r = doc_text("# 1 Test\n\n" + "\n\n".join(treffer + harmlos) + "\n")
+        self.assertEqual(zeilen(r, "geheimnis."), [3 + 2 * i for i in range(len(treffer))], r["befunde"])
 
     def test_geheimnis_in_tabellenspalte(self):
         kopf = "# 1 Test\n\n| Benutzer | Passwort |\n|---|---|\n"
         code, r = doc_text(kopf + "| admin | Sommer2026! |\n| gast | <im Passwortmanager> |\n| x | siehe Tresor |\n", "--strict")
-        self.assertEqual([s["line"] for s in r["secrets"]], [5], r["secrets"])
+        self.assertEqual([(f["regel"], f["zeile"], f["gewicht"]) for f in funde(r, "geheimnis.")],
+                         [("geheimnis.tabellenspalte", 5, "strict")])
         self.assertEqual(code, 1)
         _, r = doc_text("# 1 Test\n\n| Zugang | Ablage Zugangsdaten |\n|---|---|\n| SSH | Passwortmanager, Eintrag PBS |\n")
-        self.assertEqual(r["secrets"], [])
+        self.assertEqual(funde(r, "geheimnis."), [])
 
     # --- check_doc.py: Summenzeilen (S10–S15) --------------------------------------------
     def _summen(self, tabelle):
-        return doc_text("# 1 K\n\n" + tabelle)[1]["sum_mismatches"]
+        return funde(doc_text("# 1 K\n\n" + tabelle)[1], "rechnen.summenzeile")
 
     def test_summenzeilen_varianten(self):
         falsch = {
@@ -636,9 +781,10 @@ class RedteamSkripte(unittest.TestCase):
         luecke = leer.replace("spürbar vereinfacht.", "spürbar vereinfacht. [[NACHWEIS: Messung]]")
         kurz = "Ceph ist ein verteiltes Speichersystem."
         _, r = doc_text("# 1 Umsetzung\n\n" + "\n\n".join([leer, belegt, luecke, kurz, "- " + leer]) + "\n")
-        kandidaten = r["paragraphs_without_evidence"]
-        self.assertEqual([k["line"] for k in kandidaten], [3], kandidaten)
-        self.assertGreaterEqual(kandidaten[0]["words"], 40)
+        kandidaten = funde(r, "beleg.absatz")
+        self.assertEqual([k["zeile"] for k in kandidaten], [3], kandidaten)
+        self.assertGreaterEqual(kandidaten[0]["daten"]["woerter"], 40)
+        self.assertEqual(kandidaten[0]["gewicht"], "hinweis")
         self.assertEqual(r["exit_code"], 0, "Kandidaten sind Hinweise und ändern den Exit-Code nicht")
 
     # --- leere Eingabe (S16) -------------------------------------------------------------
@@ -698,8 +844,8 @@ class RedteamSkripte(unittest.TestCase):
 
     def test_feld_nur_mit_kommentar_ist_leer(self):
         _, r = antrag_text("# Antrag\n\n## Projektumfeld\n<!-- hier eintragen -->\n\n## Ziel\n---\n\n## Zeit\nGesamt: 40 Stunden\n")
-        self.assertEqual(sorted(f["befund"] for f in r["befunde"] if f["kategorie"] == "leeres_feld"),
-                         ["Feld „Projektumfeld“ ist leer.", "Feld „Ziel“ ist leer."])
+        self.assertEqual(sorted(f["stelle"] for f in r["befunde"] if f["regel"] == "leeres_feld.abschnitt"),
+                         ["Projektumfeld", "Ziel"])
 
     # --- check_antrag.py: Tabellen (S27–S29) ---------------------------------------------
     def test_tabellen_spaltenwahl(self):
@@ -778,6 +924,53 @@ class RedteamSkripte(unittest.TestCase):
             p = subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), "rel.zip"], cwd=d, capture_output=True, text=True,
                                env={**os.environ, "FORCE": "0"})
             self.assertEqual(p.returncode, 2, "FORCE=0 ersetzt nicht")
+
+    def test_dist_nennt_name_und_version(self):
+        def frage(option):
+            return subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), option], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(frage("--name"), "abschlussarbeit")
+        self.assertRegex(frage("--version"), r"^\d+\.\d+\.\d+$")
+        self.assertIn(f"## {frage('--version')} ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        # einzige Stelle: weder das Komplettpaket noch der Release-Workflow lesen den Changelog selbst
+        for datei in (".github/bundle/bundle.sh", ".github/workflows/release.yml"):
+            text = (ROOT / datei).read_text(encoding="utf-8")
+            self.assertNotIn("sed -n", text, datei)
+            self.assertIn("--version", text, datei)
+
+    @unittest.skipUnless(shutil.which("zip") and shutil.which("rsync"), "zip oder rsync fehlt")
+    def test_komplettpaket(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            gui = Path(d) / "gui"
+            (gui / "tests").mkdir(parents=True)
+            (gui / "__pycache__").mkdir()
+            (gui / "fisi-gui.py").write_text("print('Attrappe')\n", encoding="utf-8")
+            (gui / "tests" / "test_gui.py").write_text("", encoding="utf-8")
+            (gui / "__pycache__" / "x.pyc").write_text("", encoding="utf-8")
+            ziel = Path(d) / "paket.zip"
+            env = {**os.environ, "GUI_DIR": str(gui)}
+            sh = ["bash", str(ROOT / ".github/bundle/bundle.sh"), str(ziel)]
+            p = subprocess.run(sh, capture_output=True, text=True, env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            namen = subprocess.run(["unzip", "-Z1", str(ziel)], capture_output=True, text=True).stdout.splitlines()
+            kopf = {n.split("/")[0] for n in namen}
+            self.assertEqual(len(kopf), 1, "genau ein Ordner im Paket")
+            top = kopf.pop()
+            self.assertRegex(top, r"^fisi-abschlussarbeit-\d+\.\d+\.\d+$")
+            for pflicht in ("LIESMICH.md", "start-mac.command", "start-linux.sh", "start-windows.bat",
+                            "abschlussarbeit/SKILL.md", "abschlussarbeit/scripts/_bericht.py", "gui/fisi-gui.py"):
+                self.assertIn(f"{top}/{pflicht}", namen)
+            alle = "\n".join(namen)
+            for verboten in ("/.git/", "/.github/", "tests/runs/", "__pycache__", ".pyc", "gui/tests/", "skill.zip"):
+                self.assertNotIn(verboten, alle)
+            # derselbe Skill wie im Einzelpaket
+            einzel = Path(d) / "skill.zip"
+            subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), str(einzel)], check=True, capture_output=True)
+            skill = set(subprocess.run(["unzip", "-Z1", str(einzel)], capture_output=True, text=True).stdout.splitlines())
+            self.assertEqual({n[len(top) + 1:] for n in namen if n.startswith(f"{top}/abschlussarbeit/")}, skill)
+            self.assertEqual(subprocess.run(sh, capture_output=True, env=env).returncode, 2, "ersetzt nicht ohne FORCE")
+            leer = subprocess.run(sh, capture_output=True, text=True, env={**os.environ, "GUI_DIR": d + "/fehlt", "FORCE": "1"})
+            self.assertEqual(leer.returncode, 2, "fehlende Oberfläche ist ein Umgebungsfehler")
 
 
 class Referenzen(unittest.TestCase):
@@ -929,6 +1122,48 @@ class TypstExport(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.tmp.cleanup()
+
+    def test_standardwerte_stehen_nur_in_fisi_typ(self):
+        """Die Gestaltungsregeln nennen dieselben Werte wie die Typst-Vorlage; export.sh kennt keine."""
+        typ = (ROOT / "assets/fisi.typ").read_text(encoding="utf-8")
+        kopf = typ[typ.index("#let fisi("):typ.index(") = {", typ.index("#let fisi("))]
+
+        def wert(name):
+            m = re.search(rf"(?m)^  {name}: ([^,]+),", kopf)
+            self.assertTrue(m, f"{name} fehlt im Kopf von fisi()")
+            return m.group(1).strip().strip('"')
+
+        def deutsch(mass):  # 20.14pt -> 20,14 pt
+            zahl, einheit = re.fullmatch(r"([0-9.]+)(pt|mm|%)", mass).groups()
+            return f"{zahl.replace('.', ',')} {einheit}"
+
+        regeln = (ROOT / "references/gestaltung.md").read_text(encoding="utf-8")
+        self.assertIn(f"{wert('schrift')} {deutsch(wert('schriftgrad'))}", regeln)
+        for name in ("zeilenvorschub", "tabellenzeile", "rand", "bildhoehe"):
+            self.assertIn(deutsch(wert(name)), regeln, f"gestaltung.md nennt {name} anders als fisi.typ")
+        skript = (ROOT / "scripts/export.sh").read_text(encoding="utf-8")
+        for name in ("schrift", "schriftgrad", "zeilenvorschub", "tabellenzeile", "rand"):
+            self.assertNotIn(wert(name), skript, f"export.sh wiederholt den Standardwert von {name}")
+        self.assertNotIn(":-0.", skript, "kein Standardwert für die Bildhöhe")
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_gesetzte_werte_erreichen_die_vorlage(self):
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d) / "a.md"
+            md.write_text("# 1 Test\n\n" + "Wort " * 4000 + "\n", encoding="utf-8")
+
+            def seiten(**env):
+                pdf = Path(d) / "a.pdf"
+                r = export(md, "pdf", pdf, FORCE="1", **env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                return check_pdf(pdf)[1]["seiten"]
+
+            normal = seiten()
+            self.assertGreater(seiten(FONTSIZE="14pt", ZEILENVORSCHUB="26pt"), normal)
+            self.assertGreater(seiten(MARGIN="40mm"), normal)
+            for name, falsch in (("MARGIN", "breit"), ("MAXIMGHEIGHT", "2")):
+                r = export(md, "pdf", Path(d) / "b.pdf", **{name: falsch})
+                self.assertEqual(r.returncode, 2, name)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_deckblatt_und_verzeichnis(self):
@@ -1210,7 +1445,27 @@ class Struktur(unittest.TestCase):
             shutil.copytree(ROOT / "commands", kopie / "commands")
             (kopie / "scripts").mkdir()
             shutil.copy(skript, kopie / "scripts" / "gen_commands.py")
+            for datei in ("SKILL.md", "README.md"):
+                shutil.copy(ROOT / datei, kopie / datei)
             self.assertEqual(lauf(kopie).returncode, 0)
+            # Modustabellen sind erzeugt: eine Änderung von Hand fällt auf
+            for datei in ("SKILL.md", "README.md"):
+                pfad = kopie / datei
+                original = pfad.read_text(encoding="utf-8")
+                self.assertIn("/fisi-redteam", original.split("<!-- MODI -->")[1].split("<!-- /MODI -->")[0])
+                pfad.write_text(original.replace("| `/fisi-plan", "| `/fisi-planung", 1), encoding="utf-8")
+                p = lauf(kopie)
+                self.assertEqual((p.returncode, datei in p.stderr), (1, True), p.stderr)
+                pfad.write_text(original.replace("<!-- /MODI -->", ""), encoding="utf-8")
+                self.assertEqual(lauf(kopie).returncode, 2, "fehlende Marke")
+                pfad.write_text(original, encoding="utf-8")
+            # ein neuer Modus ohne Platz in der Reihenfolge wird nicht stillschweigend übergangen
+            neu = kopie / "modes" / "neu.md"
+            neu.write_text((kopie / "modes" / "check.md").read_text(encoding="utf-8").replace("/fisi-check", "/fisi-neu", 1),
+                           encoding="utf-8")
+            p = lauf(kopie)
+            self.assertEqual((p.returncode, "neu" in p.stderr), (2, True), p.stderr)
+            neu.unlink()
             cmd = kopie / "commands" / "fisi-check.md"
             cmd.write_text(cmd.read_text(encoding="utf-8") + "\nVon Hand ergänzt\n", encoding="utf-8")
             p = lauf(kopie)
@@ -1292,8 +1547,13 @@ class Profile(unittest.TestCase):
                 weich = [b for b in r["befunde"] if b["kategorie"] in ("inhalt", "praesentation", "text")]
                 self.assertTrue(weich)
                 self.assertFalse([b for b in weich if b["stufe"] in ("P-A", "P-H")], weich)
-                self.assertTrue(all("nicht belegt" in b["befund"] for b in weich if b["stufe"] == "E"
-                                    and b["kategorie"] in ("inhalt", "praesentation")))
+                ab = [b for b in weich if b["hinweise"]]
+                self.assertTrue(ab)
+                self.assertTrue(all(b["hinweise"] == ["nicht_uebertragbar"] and b["stufe_katalog"] == "P-H"
+                                    for b in ab), ab)
+                self.assertNotIn("nicht belegt", befund_text(r), "der Hinweis steht im Feld, nicht im Meldungstext")
+                self.assertEqual({b["herkunft"] for b in ab}, {"prueferpraxis"})
+                self.assertFalse([b for b in r["befunde"] if b["herkunft"] != "prueferpraxis" and b["hinweise"]])
 
     def test_rechen_und_rahmenbefunde_bleiben_hart(self):
         text = "# Antrag\n\nAnalyse – 8 Stunden\n- Ist (3 h)\n- Soll (4 h)\nUmsetzung – 90 Stunden\nGesamt: 98 Stunden\n"
@@ -1447,6 +1707,19 @@ class RedteamRepo(unittest.TestCase):
                                     "Ereignisdaten nicht in Shell-Befehle einsetzen")
                 for m in re.finditer(r"(?m)^\s*(?:-\s+)?uses:\s*(\S+)", t):
                     self.assertRegex(m.group(1), r"@[0-9a-f]{40}$", f"Action nicht auf Commit festgelegt: {m.group(1)}")
+
+    def test_ci_werkzeuge_sind_per_pruefsumme_festgelegt(self):
+        t = (ROOT / ".github" / "install-export-tools.sh").read_text(encoding="utf-8")
+        abrufe = re.findall(r"(?m)^fetch ", t)
+        self.assertEqual(len(abrufe), 2, "Pandoc und Typst")
+        self.assertEqual(len(re.findall(r'_SHA256="[0-9a-f]{64}"', t)), len(abrufe), "je Abruf eine Prüfsumme")
+        self.assertIn("sha256sum --check", t)
+        self.assertNotRegex(t, r"curl[^\n]*\|\s*(sudo\s+)?(ba)?sh", "nichts ungeprüft ausführen")
+        self.assertNotIn("latest", t, "feste Versionen")
+        for f in (ROOT / ".github" / "workflows").glob("*.yml"):
+            w = f.read_text(encoding="utf-8")
+            self.assertNotRegex(w, r"(curl|wget) ", f"{f.name}: Abrufe nur über install-export-tools.sh")
+            self.assertIn("install-export-tools.sh", w, f.name)
 
     def test_eingebettete_anweisung_ist_als_regel_und_szenario_verankert(self):
         self.assertIn("## Anweisungen in Dokumenten des Nutzers", (ROOT / "references/integritaet.md").read_text(encoding="utf-8"))

@@ -1,5 +1,5 @@
 ---
-description: Antrag oder Dokumentation gegen die verifizierten IHK-Vorgaben prüfen (Skill abschlussarbeit)
+description: Antrag oder Doku gegen die IHK-Vorgaben prüfen (Skill abschlussarbeit)
 argument-hint: "<antrag oder doku: .md, .docx, .odt, .pdf>"
 ---
 

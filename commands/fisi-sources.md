@@ -1,5 +1,5 @@
 ---
-description: Quellen, Zitate und Aktualität prüfen (Skill abschlussarbeit)
+description: Quellen, Zitate, Aktualität (Skill abschlussarbeit)
 argument-hint: <datei oder Quellenliste>
 ---
 

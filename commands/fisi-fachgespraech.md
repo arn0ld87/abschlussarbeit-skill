@@ -1,5 +1,5 @@
 ---
-description: Fachgespräch simulieren und Antworten bewerten (Skill abschlussarbeit)
+description: Fachgespräch simulieren, Antworten bewerten (Skill abschlussarbeit)
 argument-hint: <doku oder projektakte> [Rolle des Ausschusses]
 ---
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Export einer Markdown-Arbeit nach PDF (Pandoc → Typst), DOCX oder HTML.
 # Aufruf: export.sh <datei.md> <pdf|docx|html> [ausgabedatei]
-# Gestaltung des PDF: assets/fisi.typ (Regeln in references/gestaltung.md).
+# Gestaltung des PDF: assets/fisi.typ (Regeln in references/gestaltung.md). Die Standardwerte
+# stehen nur dort; dieses Skript reicht ausschließlich durch, was gesetzt ist.
 # Optionen per Umgebungsvariable:
 #   TYPST=/pfad/zu/typst          Typst-Programm, falls nicht im PATH (PDF)
-#   FONT="Carlito"  FONTSIZE=11pt  MARGIN=25mm                    (PDF)
-#   ZEILENVORSCHUB=20.14pt        Zeilenabstand im Fließtext; 20.14pt = 1,5-zeilig nach
-#                                 Word-Maß bei Carlito 11 pt
-#   TABELLENZEILE=13.43pt         Zeilenabstand in Tabellen (einzeilig)
-#   MAXIMGHEIGHT=0.45             größte Bildhöhe als Anteil der Satzspiegelhöhe (PDF)
+#   FONT=…  FONTSIZE=…pt  MARGIN=…mm                              (PDF)
+#   ZEILENVORSCHUB=…pt            Zeilenabstand im Fließtext
+#   TABELLENZEILE=…pt             Zeilenabstand in Tabellen
+#   MAXIMGHEIGHT=0…1              größte Bildhöhe als Anteil der Satzspiegelhöhe (PDF)
 #   FONTPATH=/ordner              weiterer Schriftordner neben assets/fonts
 #   DECKBLATT=0|1                 Deckblatt aus dem Front-Matter; Standard: an, sobald das
 #                                 Front-Matter „pruefnummer:“ enthält
@@ -75,16 +75,20 @@ case "$fmt" in
   pdf)
     typst="${TYPST:-typst}"
     command -v "$typst" >/dev/null || ende "typst nicht gefunden – installieren (https://typst.app, z. B. brew install typst) oder TYPST=/pfad/zu/typst setzen. Nichts geschrieben."
-    maxh="${MAXIMGHEIGHT:-0.45}"
-    [[ "$maxh" =~ ^(0?\.[0-9]+|1(\.0+)?)$ ]] || ende "MAXIMGHEIGHT muss zwischen 0 und 1 liegen (z. B. 0.45)."
-    for wert in "${FONTSIZE:-11pt}" "${ZEILENVORSCHUB:-20.14pt}" "${TABELLENZEILE:-13.43pt}" "${MARGIN:-25mm}"; do
-      [[ "$wert" =~ ^[0-9]+(\.[0-9]+)?(pt|mm|cm)$ ]] || ende "Maßangabe nicht lesbar: $wert (erwartet z. B. 11pt, 25mm, 2.5cm)."
+    args=("${common[@]}" --to=typst --template="$skill/assets/pandoc-fisi.typ" --wrap=none)
+    # Nur Gesetztes geht an die Vorlage; alles andere bestimmt assets/fisi.typ.
+    [[ -n "${FONT:-}" ]] && args+=(-V mainfont="$FONT")
+    for paar in fontsize=FONTSIZE rand=MARGIN zeilenvorschub=ZEILENVORSCHUB tabellenzeile=TABELLENZEILE; do
+      var="${paar#*=}"
+      wert="${!var:-}"   # Inhalt der Umgebungsvariable, deren Name in var steht
+      [[ -z "$wert" ]] && continue
+      [[ "$wert" =~ ^[0-9]+(\.[0-9]+)?(pt|mm|cm)$ ]] || ende "Maßangabe nicht lesbar: $wert (erwartet z. B. 12pt, 30mm, 2.5cm)."
+      args+=(-V "${paar%%=*}=$wert")
     done
-
-    args=("${common[@]}" --to=typst --template="$skill/assets/pandoc-fisi.typ" --wrap=none
-          -V mainfont="${FONT:-Carlito}" -V fontsize="${FONTSIZE:-11pt}" -V rand="${MARGIN:-25mm}"
-          -V zeilenvorschub="${ZEILENVORSCHUB:-20.14pt}" -V tabellenzeile="${TABELLENZEILE:-13.43pt}"
-          -V bildhoehe="$(awk -v h="$maxh" 'BEGIN { printf "%g%%", h * 100 }')")
+    if [[ -n "${MAXIMGHEIGHT:-}" ]]; then
+      [[ "$MAXIMGHEIGHT" =~ ^(0?\.[0-9]+|1(\.0+)?)$ ]] || ende "MAXIMGHEIGHT muss zwischen 0 und 1 liegen (z. B. 0.4)."
+      args+=(-V bildhoehe="$(awk -v h="$MAXIMGHEIGHT" 'BEGIN { printf "%g%%", h * 100 }')")
+    fi
     an "${LOF:-}" && args+=(-V lof=true)
     an "${LOT:-}" && args+=(-V lot=true)
     [[ -n "${KURZTITEL:-}" ]] && args+=(-M kurztitel="$KURZTITEL")

@@ -1,6 +1,7 @@
 # /fisi-write
 
-Zweck: Einen Abschnitt aus den Fakten des Prüflings erarbeiten oder überarbeiten
+Zweck: Einen Abschnitt aus den Fakten des Prüflings erarbeiten
+Nicht dafür: nur Sprache glätten → `/fisi-style`
 Eingabe: [Abschnitt und Datei oder Notizen]
 Ohne Eingabe: fragen, welcher Abschnitt und welche Fakten vorliegen
 Lade: `references/schreibstil.md`, `references/integritaet.md`, die passende Vorlage aus `templates/`; bei Messwerten und Kosten `references/zahlen-einheiten.md`; bei Diagrammen `references/diagramme.md`; für die Präsentation `references/praesentation.md`

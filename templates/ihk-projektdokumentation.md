@@ -14,7 +14,8 @@ lang: de-DE
 <!--
 IHK zu Leipzig (L-149, Stand 08/2026 – references/ihk-anforderungen.md Abschnitt 4):
 Deckblatt = Seite 1 mit sechs Angaben: Projektthema, Name und Vorname, Prüflingsnummer, Ausbildungsberuf,
-Ausbildungsbetrieb und Praktikumsbetrieb, Projektzeitraum (Felder oben im Front-Matter).
+Ausbildungsbetrieb und Praktikumsbetrieb, Projektzeitraum (Felder oben im Front-Matter; `pruefnummer` schaltet das Deckblatt ein).
+Thema wörtlich aus dem genehmigten Antrag übernehmen. Kein Logo, kein Bild, keine Farbe auf dem Deckblatt.
 Reihenfolge der PDF: Deckblatt → Inhaltsverzeichnis (eigenes Blatt) → Projektantrag (Webversion + Screenshot Genehmigungsstatus)
 → Nachweisblatt mit Zeitnachweis → Textteil (15–25 S.) → Literatur/Hilfsmittel/Glossar/Abkürzungen → Anlagen (max. 20 S.,
 mit Anlagenverzeichnis, fortlaufend nummeriert, jede Anlage im Textteil genannt)
