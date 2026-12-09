@@ -1,5 +1,5 @@
 ---
-description: "Fachliches und formales Review einer Dokumentation (kein Projektantrag: dafür `/fisi-ihk`) (Skill abschlussarbeit)"
+description: Fachliches und formales Review einer Dokumentation (Skill abschlussarbeit)
 argument-hint: "<doku: .md, .docx, .odt, .pdf>"
 ---
 

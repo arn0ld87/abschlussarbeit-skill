@@ -1,6 +1,7 @@
 # /fisi-techcheck
 
-Zweck: Technische Aussagen, Konfigurationen, Rechnungen und Architektur prüfen
+Zweck: Technische Aussagen, Konfigurationen, Rechnungen, Architektur
+Nicht dafür: Form und Sprache
 Eingabe: <datei oder eingefügter Abschnitt>
 Ohne Eingabe: nach dem zu prüfenden Text oder der Datei fragen
 Lade: `references/techcheck.md`, `references/wirtschaftlichkeit.md`, `references/zahlen-einheiten.md`, Schweregrade aus `references/qualitaetspruefung.md`; bei Diagrammen die Prüfliste in `references/diagramme.md`; bei IHK-Dokumentation den Stundenrahmen aus `references/ihk-anforderungen.md`

@@ -1,5 +1,5 @@
 ---
-description: "Härtester realistischer Prüfer: Widersprüche und Schwächen suchen (Skill abschlussarbeit)"
+description: Besonders kritischer Prüfer, Widersprüche, Prüferfragen (Skill abschlussarbeit)
 argument-hint: <antrag oder doku>
 ---
 

@@ -1,5 +1,5 @@
 ---
-description: Einen Abschnitt aus den Fakten des Prüflings erarbeiten oder überarbeiten (Skill abschlussarbeit)
+description: Einen Abschnitt aus den Fakten des Prüflings erarbeiten (Skill abschlussarbeit)
 argument-hint: "[Abschnitt und Datei oder Notizen]"
 ---
 

@@ -1,6 +1,7 @@
 # /fisi-check
 
-Zweck: Abschlusskontrolle vor der Abgabe: Skripte, PDF-Fakten und Pflichtteile in einem Durchgang
+Zweck: Abschlusskontrolle vor der Abgabe, „abgabebereit: ja/nein“
+Nicht dafür: inhaltliche Bewertung
 Eingabe: <doku.md> [doku.pdf]
 Ohne Eingabe: nach der Markdown-Quelle und, falls vorhanden, dem PDF fragen
 Lade: `references/ihk-anforderungen.md` §4 bis §6, `references/checklisten.md` (Abschnitt „Projektdokumentation“); für das PDF `references/gestaltung.md`

@@ -1,6 +1,7 @@
 # /fisi-antrag
 
-Zweck: Projektantrag aus den Angaben des Prüflings aufsetzen oder überarbeiten und gegen den Leipziger Katalog prüfen
+Zweck: Projektantrag aufsetzen oder überarbeiten und gegen den Katalog prüfen
+Nicht dafür: fremden Antrag nur prüfen → `/fisi-ihk`
 Eingabe: [Notizen, Projektakte oder vorhandener Antrag]
 Ohne Eingabe: nach Projektidee, Betrieb und Durchführungszeitraum fragen
 Lade: `references/ihk-anforderungen.md` §2 und §3, `references/antragspruefung-leipzig.md`, `references/integritaet.md`, `templates/ihk-projektantrag.md`; für Formulierungen `references/schreibstil.md`

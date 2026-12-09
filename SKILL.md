@@ -52,6 +52,7 @@ Steigt der Nutzer mitten ein („prüf meinen Antrag“), beginne beim passenden
 
 Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache auf. Ohne Angabe wählst du den Modus aus dem Anliegen und nennst ihn in einem Satz. Ablauf und Ladeliste stehen nur in `modes/<name>.md`.
 
+<!-- MODI -->
 | Modus | Zweck | Nicht dafür |
 |---|---|---|
 | `/fisi-plan` | Thema, Projektidee, Machbarkeit, Gliederung, Zeitplan | Antrag ausformulieren → `/fisi-antrag` |
@@ -66,6 +67,7 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 | `/fisi-fachgespraech` | Fachgespräch simulieren, Antworten bewerten | – |
 | `/fisi-sources` | Quellen, Zitate, Aktualität | – |
 | `/fisi-export` | PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen | – |
+<!-- /MODI -->
 
 ## Skripte
 
@@ -80,7 +82,7 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 - Nur mit vorliegender Datei aufrufen; bei Nutzwert-/Kostenrechnungen zusätzlich `wirtschaftlichkeit.py` (die Prüfskripte rechnen keine gewichteten Summen). Ohne Ausführungsmöglichkeit sagen: „nicht maschinell geprüft“.
 - **DOCX/ODT/PDF** konvertieren die Skripte selbst (Pandoc, pdftotext). Der extrahierte Text kann Tabellen, Layout und Seitenzahlen verlieren – die Warnung der Ausgabe weitergeben und Summen am Original gegenprüfen. Bei PDF sind Summenvergleiche von `check_antrag.py` nur Hinweise (Stufe E); für die Rechenprüfung die Markdown- oder DOCX-Quelle verlangen. PDFs ohne Textebene (Scans) werden abgelehnt.
 - **Exit-Code 2 heißt: nichts geprüft** (Datei fehlt, Format nicht lesbar, Werkzeug fehlt, keine Gesamtzeile im extrahierten Text, Eingabe nicht lesbar). Nie überspringen, sondern melden und den Weg zeigen (anderes Format, Werkzeug installieren).
-- **Exit-Code 0 heißt nicht „bestanden“.** Die Prüfskripte sind Heuristiken; die Wertung steht im Bericht. Exit 1 bei `check_antrag.py` bedeutet Rechen- oder Rahmenbefund (mit `--strict` auch Inhalts-/Präsentations-/Textbefund), bei `check_doc.py` und `check_pdf.py` nur mit `--strict` einen Befund.
+- **Exit-Code 0 heißt nicht „bestanden“.** Die Prüfskripte sind Heuristiken; die Wertung steht im Bericht. Exit 1: bei `check_antrag.py` ein Rechen- oder Rahmenbefund; mit `--strict` bei allen drei Skripten auch die übrigen Feststellungen (bloße Hinweise nie).
 
 ## Unabhängige Qualitätsprüfung
 

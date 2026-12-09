@@ -1,6 +1,7 @@
 # /fisi-plan
 
-Zweck: Thema, Projektidee, Machbarkeit, Gliederung und Zeitplan klären
+Zweck: Thema, Projektidee, Machbarkeit, Gliederung, Zeitplan
+Nicht dafür: Antrag ausformulieren → `/fisi-antrag`
 Eingabe: [Thema, Idee oder Notizen]
 Ohne Eingabe: nach Thema und Art der Arbeit fragen
 Lade: `references/dokumentarten.md`; bei IHK-Projekt `references/ihk-anforderungen.md`; soll daraus ein Antrag werden, weiter mit `modes/antrag.md`

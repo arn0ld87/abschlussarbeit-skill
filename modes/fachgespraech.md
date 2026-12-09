@@ -1,6 +1,6 @@
 # /fisi-fachgespraech
 
-Zweck: Fachgespräch simulieren und Antworten bewerten
+Zweck: Fachgespräch simulieren, Antworten bewerten
 Eingabe: <doku oder projektakte> [Rolle des Ausschusses]
 Ohne Eingabe: nach der Projektgrundlage fragen (Dokumentation, Antrag oder Projektakte); ohne Grundlage nur allgemeine Fragen, das sagen
 Lade: `references/fachgespraech.md`; Dauer und Kriterien aus `references/ihk-anforderungen.md` §7

@@ -1,5 +1,5 @@
 ---
-description: PDF, DOCX oder HTML erzeugen und das Abgabe-PDF prüfen (Skill abschlussarbeit)
+description: PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen (Skill abschlussarbeit)
 argument-hint: <datei.md> [pdf|docx|html]
 ---
 

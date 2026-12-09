@@ -1,6 +1,6 @@
 # /fisi-export
 
-Zweck: PDF, DOCX oder HTML erzeugen und das Abgabe-PDF prüfen
+Zweck: PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen
 Eingabe: <datei.md> [pdf|docx|html]
 Ohne Eingabe: nach Datei und Format fragen; ohne Formatangabe PDF
 Lade: `references/export.md`; für PDF `references/gestaltung.md` und die Formvorgaben in `references/ihk-anforderungen.md` §4; bei Prüfungsleistungen `references/integritaet.md`

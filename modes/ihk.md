@@ -1,6 +1,7 @@
 # /fisi-ihk
 
-Zweck: Antrag oder Dokumentation gegen die verifizierten IHK-Vorgaben prüfen
+Zweck: Antrag oder Doku gegen die IHK-Vorgaben prüfen
+Nicht dafür: fachliche Tiefe → `/fisi-review`, `/fisi-techcheck`
 Eingabe: <antrag oder doku: .md, .docx, .odt, .pdf>
 Ohne Eingabe: nach der Datei fragen und ob es Antrag oder Dokumentation ist
 Lade: `references/ihk-anforderungen.md`, `references/checklisten.md`; **Antrag:** `references/antragspruefung-leipzig.md`; **Dokumentation:** `references/qualitaetspruefung.md`, `references/integritaet.md`

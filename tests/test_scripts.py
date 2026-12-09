@@ -1403,7 +1403,27 @@ class Struktur(unittest.TestCase):
             shutil.copytree(ROOT / "commands", kopie / "commands")
             (kopie / "scripts").mkdir()
             shutil.copy(skript, kopie / "scripts" / "gen_commands.py")
+            for datei in ("SKILL.md", "README.md"):
+                shutil.copy(ROOT / datei, kopie / datei)
             self.assertEqual(lauf(kopie).returncode, 0)
+            # Modustabellen sind erzeugt: eine Änderung von Hand fällt auf
+            for datei in ("SKILL.md", "README.md"):
+                pfad = kopie / datei
+                original = pfad.read_text(encoding="utf-8")
+                self.assertIn("/fisi-redteam", original.split("<!-- MODI -->")[1].split("<!-- /MODI -->")[0])
+                pfad.write_text(original.replace("| `/fisi-plan", "| `/fisi-planung", 1), encoding="utf-8")
+                p = lauf(kopie)
+                self.assertEqual((p.returncode, datei in p.stderr), (1, True), p.stderr)
+                pfad.write_text(original.replace("<!-- /MODI -->", ""), encoding="utf-8")
+                self.assertEqual(lauf(kopie).returncode, 2, "fehlende Marke")
+                pfad.write_text(original, encoding="utf-8")
+            # ein neuer Modus ohne Platz in der Reihenfolge wird nicht stillschweigend übergangen
+            neu = kopie / "modes" / "neu.md"
+            neu.write_text((kopie / "modes" / "check.md").read_text(encoding="utf-8").replace("/fisi-check", "/fisi-neu", 1),
+                           encoding="utf-8")
+            p = lauf(kopie)
+            self.assertEqual((p.returncode, "neu" in p.stderr), (2, True), p.stderr)
+            neu.unlink()
             cmd = kopie / "commands" / "fisi-check.md"
             cmd.write_text(cmd.read_text(encoding="utf-8") + "\nVon Hand ergänzt\n", encoding="utf-8")
             p = lauf(kopie)

@@ -36,20 +36,22 @@ mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
 
 Der Skill springt bei Anliegen wie „Projektantrag prüfen“, „Facharbeit über VLANs planen“ oder „Fachgespräch üben“ an.
 
-| Modus | Beispiel |
+<!-- MODI -->
+| Aufruf | Zweck |
 |---|---|
-| `/fisi-plan` | `/fisi-plan Ich will ein Backup-Konzept für unsere Proxmox-Umgebung als IHK-Projekt machen` |
-| `/fisi-antrag` | `/fisi-antrag Projektantrag für ein Backup-Konzept aufsetzen` |
-| `/fisi-write` | `/fisi-write Kapitel 4.2 Entscheidung – hier meine Notizen: …` |
-| `/fisi-style` | `/fisi-style kapitel-4.md` |
-| `/fisi-ihk` | `/fisi-ihk antrag.md` |
-| `/fisi-techcheck` | `/fisi-techcheck doku.md` |
-| `/fisi-review` | `/fisi-review doku.md` |
-| `/fisi-redteam` | `/fisi-redteam doku.md` |
-| `/fisi-check` | `/fisi-check doku.md doku.pdf` |
-| `/fisi-fachgespraech` | `/fisi-fachgespraech doku.md` |
-| `/fisi-sources` | `/fisi-sources doku.md` |
-| `/fisi-export` | `/fisi-export doku.md pdf` |
+| `/fisi-plan [Thema, Idee oder Notizen]` | Thema, Projektidee, Machbarkeit, Gliederung, Zeitplan |
+| `/fisi-antrag [Notizen, Projektakte oder vorhandener Antrag]` | Projektantrag aufsetzen oder überarbeiten und gegen den Katalog prüfen |
+| `/fisi-write [Abschnitt und Datei oder Notizen]` | Einen Abschnitt aus den Fakten des Prüflings erarbeiten |
+| `/fisi-style <datei oder eingefügter Absatz>` | Vorhandenen Text sprachlich überarbeiten, Fakten unverändert |
+| `/fisi-ihk <antrag oder doku: .md, .docx, .odt, .pdf>` | Antrag oder Doku gegen die IHK-Vorgaben prüfen |
+| `/fisi-techcheck <datei oder eingefügter Abschnitt>` | Technische Aussagen, Konfigurationen, Rechnungen, Architektur |
+| `/fisi-review <doku: .md, .docx, .odt, .pdf>` | Fachliches und formales Review einer Dokumentation |
+| `/fisi-redteam <antrag oder doku>` | Besonders kritischer Prüfer, Widersprüche, Prüferfragen |
+| `/fisi-check <doku.md> [doku.pdf]` | Abschlusskontrolle vor der Abgabe, „abgabebereit: ja/nein“ |
+| `/fisi-fachgespraech <doku oder projektakte> [Rolle des Ausschusses]` | Fachgespräch simulieren, Antworten bewerten |
+| `/fisi-sources <datei oder Quellenliste>` | Quellen, Zitate, Aktualität |
+| `/fisi-export <datei.md> [pdf\|docx\|html]` | PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen |
+<!-- /MODI -->
 
 **Typischer Ablauf beim IHK-Projekt:**
 
@@ -69,7 +71,7 @@ python3 scripts/check_doc.py doku.md --min-pages 15 --max-pages 25
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02
 python3 scripts/wirtschaftlichkeit.py nwa nwa.csv
 scripts/export.sh doku.md pdf
-python3 scripts/gen_commands.py --check   # commands/ gegen modes/ prüfen
+python3 scripts/gen_commands.py --check   # commands/ und Modustabellen gegen modes/ prüfen
 ```
 
 ## Prüfskripte: Formate und Exit-Codes
@@ -122,7 +124,7 @@ references/              nur bei Bedarf geladen
   export.md              Pandoc-Export
 templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)
 examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag); antrag-lehren.md: verallgemeinerte Lehren aus zwei echten Anträgen
-scripts/                 check_doc.py, check_antrag.py (gemeinsames Dokument-Modul _markdown.py), check_pdf.py, wirtschaftlichkeit.py, export.sh, gen_commands.py
+scripts/                 check_doc.py, check_antrag.py, check_pdf.py (gemeinsam: Dokument _markdown.py, Befund und Ausgabe _bericht.py), wirtschaftlichkeit.py, export.sh, gen_commands.py
 commands/                Slash-Commands für die zwölf Modi, erzeugt von `scripts/gen_commands.py`, nicht von Hand ändern
 research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
 evals/evals.json         Testszenarien mit Prüfkriterien (12), evals/trigger.json Trigger-Set
