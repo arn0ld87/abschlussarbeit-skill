@@ -41,7 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import re
 import sys
 from pathlib import Path
@@ -51,7 +51,7 @@ from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import Dokument, LoadError, aus_text, lade, summenart, zahl  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
-PROFIL = "{beruf}, {kammer} (FIAusbV 2020, Rahmen höchstens {h} h inkl. Dokumentation)"
+KAT_CALC = {"rechnen", "rahmen"}  # Feststellungen dieser Kategorien zählen auch ohne --strict
 # Hinweise an abgewerteten Befunden: Kennung im Feld "hinweise", Wortlaut nur in der Textausgabe.
 HINWEISTEXT = {
     "nicht_uebertragbar": "(Leipziger Prüferpraxis für FISI; für dieses Profil nicht belegt, daher Empfehlung.)",
@@ -59,6 +59,45 @@ HINWEISTEXT = {
 }
 # Im PDF-Text nicht belastbar: die Aussage hängt an Zeilen, die pdftotext zerlegt.
 NUR_MIT_TABELLENSTRUKTUR = {"rechnen.puffer_fehlt"}
+
+
+@dataclass(frozen=True)
+class Profil:
+    """Beruf und Kammer, gegen die geprüft wird (profiles/profile.json)."""
+    beruf: str
+    kammer: str
+    kurz: str
+    kammer_name: str
+    max_stunden: float  # aus der Verordnung, hängt nur vom Beruf ab
+    paragraf: str
+    prueferpraxis_belegt: bool  # False: Befunde aus Prüferpraxis sind nur Empfehlungen
+    kammer_hinweis: str = ""
+
+    @property
+    def text(self) -> str:
+        return (f"{self.kurz}, {self.kammer_name} (FIAusbV 2020, Rahmen höchstens {fmt(self.max_stunden)} h "
+                "inkl. Dokumentation)")
+
+
+def lade_profil(beruf: str | None = None, kammer: str | None = None, max_stunden: float | None = None) -> Profil:
+    """Profil aus profiles/profile.json. Unbekanntes oder Unlesbares ist ein Umgebungsfehler (Exit 2)."""
+    try:
+        daten = json.loads(PROFILDATEI.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise LoadError(f"Profildatei nicht lesbar ({PROFILDATEI}): {e}") from e
+    beruf = (beruf or daten["standard"]["beruf"]).lower()
+    kammer = (kammer or daten["standard"]["kammer"]).lower()
+    if beruf not in daten["berufe"]:
+        raise LoadError(f"Unbekannter Beruf „{beruf}“. Bekannt: {', '.join(sorted(daten['berufe']))}.")
+    if kammer not in daten["kammern"]:
+        raise LoadError(f"Unbekannte Kammer „{kammer}“. Bekannt: {', '.join(sorted(daten['kammern']))}. "
+                        "Für eine Kammer ohne Profil --kammer allgemein verwenden.")
+    b, k = daten["berufe"][beruf], daten["kammern"][kammer]
+    max_h = float(b["max_stunden"]) if max_stunden is None else max_stunden
+    if not 0 < max_h < 10000:  # auch NaN und inf fallen hier durch
+        raise LoadError("--max-stunden muss eine positive, endliche Zahl sein.")
+    return Profil(beruf, kammer, b["kurz"], k["name"], max_h, b["projekt_paragraf"],
+                  beruf in k["prueferpraxis_berufe"], k.get("hinweis", ""))
 
 
 def abgewertet(f: Befund, hinweis: str) -> Befund:
@@ -75,30 +114,24 @@ def gewichtet(befunde: list[Befund]) -> list[Befund]:
     return [replace(f, gewicht=gewicht(f)) for f in befunde]
 
 
-def lade_profile() -> dict:
-    """Liest profiles/profile.json. Fehlt die Datei, ist das ein Umgebungsfehler (Exit 2)."""
-    try:
-        return json.loads(PROFILDATEI.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        raise LoadError(f"Profildatei nicht lesbar ({PROFILDATEI}): {e}") from e
-
-
-def praxis_gilt(profile: dict, beruf: str, kammer: str) -> bool:
-    """True, wenn die Prüferpraxis der Kammer für diesen Beruf belegt ist."""
-    return beruf in profile["kammern"][kammer]["prueferpraxis_berufe"]
-
-
 def praxis_abwerten(befunde: list[Befund]) -> list[Befund]:
     """Prüferpraxis einer anderen Kammer oder Fachrichtung ist keine Feststellung.
 
-    Rechen- und Rahmenbefunde bleiben: Summen sind Arithmetik, der Rahmen steht in der Verordnung.
+    Arithmetik und Verordnung gelten überall; nur was aus der Prüferpraxis stammt, wird zur Empfehlung.
     """
-    out = []
-    for f in befunde:
-        if f.kategorie not in KAT_CALC and f.stufe in ("P-A", "P-H"):
-            f = abgewertet(f, "nicht_uebertragbar")
-        out.append(f)
-    return out
+    return [abgewertet(f, "nicht_uebertragbar") if f.herkunft == "prueferpraxis" and f.stufe in ("P-A", "P-H") else f
+            for f in befunde]
+
+
+def pdf_abwerten(befunde: list[Befund]) -> list[Befund]:
+    """Rechenbefunde aus PDF-Text sind Hinweise, keine Feststellungen.
+
+    pdftotext liefert Tabellenzeilen als Bruchstücke; Phasen- und Teilsummen daraus können
+    doppelt zählen (z. B. 78 h statt 40 h). Die Gesamtzeile und die Rahmenprüfung bleiben
+    gültig, Summenvergleiche werden auf Stufe E gesetzt und lösen keinen Exit 1 aus.
+    """
+    return [abgewertet(f, "pdf_unsicher") if f.kategorie == "rechnen" else f
+            for f in befunde if f.regel not in NUR_MIT_TABELLENSTRUKTUR]
 
 
 HOURS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b)", re.IGNORECASE)
@@ -124,11 +157,8 @@ NEG_RE = re.compile(r"\b(kein(e[nmrs]?)?|ohne|nicht|weder)\b", re.IGNORECASE)
 MOBIL_RE = re.compile(r"smartphone|handy|tablet|ipad|iphone", re.IGNORECASE)
 NETZ_RE = re.compile(r"\b(wlan|wifi|internet|online|cloud)", re.IGNORECASE)
 
-# Befundkategorien (Feld "kategorie") und ihr Verhalten beim Exit-Code
-KAT_CALC = {"rechnen", "rahmen"}  # Exit 1 bei P-A/P-H
-# alle anderen Kategorien: inhalt, praesentation, text, leeres_feld -> nur mit --strict
-
 # (Schlüssel, Beschriftung, Muster, Stufe laut antragspruefung-leipzig.md)
+# Stufe V stammt aus der Verordnung, P-H aus der Leipziger Prüferpraxis.
 TOPICS = [
     ("abgrenzung", "Abgrenzung / nicht Bestandteil", r"abgrenz|nicht bestandteil|nicht teil|außerhalb des projekts", "P-H"),
     ("schnittstellen", "Projektschnittstellen", r"schnittstelle", "P-H"),
@@ -370,155 +400,184 @@ def parse_tables(dok: Dokument) -> list[dict]:
     return out
 
 
-def analyse(dok: Dokument | str, max_h: float, par: str = "§ 20") -> dict:
-    if isinstance(dok, str):
-        dok = aus_text(dok)
-    # Kommentare und Codeblöcke sind kein Antragstext; die Zeilennummern bleiben erhalten.
+@dataclass
+class Antrag:
+    """Gelesener Antrag: sichtbarer Text und der Zeitplan in beiden Schreibweisen (Liste, Tabelle)."""
+    dok: Dokument  # ohne Kommentare und Codeblöcke, Zeilennummern wie im Original
+    platzhalter: list
+    phasen: list[dict]
+    gesamtzeilen: list[dict]
+    tabellen: list[dict]
+
+    @property
+    def puffer(self) -> list[dict]:
+        return [p for p in self.phasen if PUFFER_RE.search(p["text"])]
+
+    @property
+    def summe(self) -> float:
+        return sum(p["hours"] for p in self.phasen)
+
+    @property
+    def summe_ohne_puffer(self) -> float:
+        return self.summe - sum(p["hours"] for p in self.puffer)
+
+    @property
+    def gesamt(self) -> float | None:
+        """Der Aufwand, der gegen den Rahmen zählt: die größte genannte Summe, sonst die errechnete."""
+        kandidaten = [t["hours"] for t in self.gesamtzeilen] + [t["total"]["hours"] for t in self.tabellen if t["total"]]
+        if not kandidaten and self.phasen:
+            kandidaten = [self.summe]
+        if not kandidaten and self.tabellen:
+            kandidaten = [t["sum"] for t in self.tabellen]
+        return max(kandidaten) if kandidaten else None
+
+    @property
+    def abdeckung(self) -> dict[str, bool]:
+        klein = self.dok.text.lower()
+        return {key: bool(re.search(pat, klein)) for key, _, pat, _ in TOPICS}
+
+
+def lies_antrag(dok: Dokument) -> Antrag:
     sichtbar = dok.ohne_kommentare()
-    dok = sichtbar.ohne_code()
-    text = dok.text
-    lines = text.splitlines()
-    parsed = parse_hours(lines)
-    phases, totals = parsed["phases"], parsed["totals"]
-    findings: list[Befund] = []
+    text = sichtbar.ohne_code()
+    stunden = parse_hours(text.text.splitlines())
+    return Antrag(text, sichtbar.platzhalter, stunden["phases"], stunden["totals"], parse_tables(text))
 
-    def add(regel: str, stufe: str, zeile: int | None, stelle: str, befund: str) -> None:
-        findings.append(Befund(regel, befund, zeile=zeile, stelle=stelle, stufe=stufe))
 
-    # Teilaufgaben gegen Phase
-    for ph in phases:
+# --- Regeln: jede liefert Befunde aus Antrag und Profil. Die Herkunft entscheidet, ob ein Befund
+# --- für ein Profil ohne belegte Prüferpraxis zur Empfehlung wird (praxis_abwerten).
+def regel_summen(a: Antrag, p: Profil):
+    """Teilaufgaben gegen Phase, Phasen gegen Gesamt, Tabellenzeilen gegen Summenzeile."""
+    def b(regel, stufe, zeile, text):
+        return Befund(f"rechnen.{regel}", text, zeile=zeile, stelle="Zeitplanung", stufe=stufe, herkunft="arithmetik")
+
+    for ph in a.phasen:
         if ph["children"]:
             s = sum(c["hours"] for c in ph["children"])
             if abs(s - ph["hours"]) > 1e-9:
-                add("rechnen.phase_teilaufgaben", "P-H", ph["line"], "Zeitplanung",
-                    f"Phase „{ph['text']}“ nennt {fmt(ph['hours'])} h, die Teilaufgaben ergeben {fmt(s)} h.")
-
-    # Phasen gegen Gesamt
-    puffer = [p for p in phases if PUFFER_RE.search(p["text"])]
-    core = [p for p in phases if p not in puffer]
-    sum_core = sum(p["hours"] for p in core)
-    sum_all = sum(p["hours"] for p in phases)
-    for t in totals:
-        if abs(t["hours"] - sum_all) > 1e-9 and abs(t["hours"] - sum_core) > 1e-9:
-            erwartet = f"{fmt(sum_core)} h" + (f" (mit Puffer {fmt(sum_all)} h)" if puffer else "")
-            add("rechnen.gesamtsumme", "P-H", t["line"], "Zeitplanung",
-                f"Gesamtsumme {fmt(t['hours'])} h passt nicht zu den Phasen ({erwartet}).")
-    if len(totals) > 1:
-        add("rechnen.mehrere_summen", "E", None, "Zeitplanung",
-            "Mehrere Gesamtsummen (" + ", ".join(fmt(t["hours"]) + " h" for t in totals) +
-            "). Der Antrag braucht eine eindeutige Summe.")
-    if puffer and totals and abs(max(t["hours"] for t in totals) - sum_all) > 1e-9 and len(totals) == 1:
-        add("rechnen.puffer_fehlt", "E", None, "Zeitplanung", "Puffer steht im Plan, ist aber nicht in der Gesamtsumme enthalten.")
-
-    # Tabellen
-    tables = parse_tables(dok)
-    for t in tables:
+                yield b("phase_teilaufgaben", "P-H", ph["line"],
+                        f"Phase „{ph['text']}“ nennt {fmt(ph['hours'])} h, die Teilaufgaben ergeben {fmt(s)} h.")
+    for t in a.gesamtzeilen:
+        if abs(t["hours"] - a.summe) > 1e-9 and abs(t["hours"] - a.summe_ohne_puffer) > 1e-9:
+            erwartet = f"{fmt(a.summe_ohne_puffer)} h" + (f" (mit Puffer {fmt(a.summe)} h)" if a.puffer else "")
+            yield b("gesamtsumme", "P-H", t["line"],
+                    f"Gesamtsumme {fmt(t['hours'])} h passt nicht zu den Phasen ({erwartet}).")
+    if len(a.gesamtzeilen) > 1:
+        yield b("mehrere_summen", "E", None,
+                "Mehrere Gesamtsummen (" + ", ".join(fmt(t["hours"]) + " h" for t in a.gesamtzeilen) +
+                "). Der Antrag braucht eine eindeutige Summe.")
+    if a.puffer and len(a.gesamtzeilen) == 1 and abs(a.gesamtzeilen[0]["hours"] - a.summe) > 1e-9:
+        yield b("puffer_fehlt", "E", None, "Puffer steht im Plan, ist aber nicht in der Gesamtsumme enthalten.")
+    for t in a.tabellen:
         for st in t["subtotals"]:
-            add("rechnen.tabelle_phase", "P-H", st["line"], "Zeitplanung",
-                f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die {st['art']} ergeben {fmt(st['sum'])} h.")
+            yield b("tabelle_phase", "P-H", st["line"],
+                    f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die {st['art']} ergeben {fmt(st['sum'])} h.")
         if t["total"] and abs(t["total"]["hours"] - t["sum"]) > 1e-9:
-            add("rechnen.tabelle_summe", "P-H", t["total"]["line"], "Zeitplanung",
-                f"Tabelle: Summenzeile {fmt(t['total']['hours'])} h, Zeilen ergeben {fmt(t['sum'])} h.")
+            yield b("tabelle_summe", "P-H", t["total"]["line"],
+                    f"Tabelle: Summenzeile {fmt(t['total']['hours'])} h, Zeilen ergeben {fmt(t['sum'])} h.")
 
-    # Rahmen
-    candidates = [t["hours"] for t in totals] + [t["total"]["hours"] for t in tables if t["total"]]
-    if not candidates and phases:
-        candidates = [sum_all]
-    if not candidates and tables:
-        candidates = [t["sum"] for t in tables]
-    gesamt = max(candidates) if candidates else None
-    if gesamt is None:
-        add("rahmen.keine_stunden", "P-A", None, "Zeitplanung",
-            f"Keine Stundenangaben erkannt. Zeitplanung mit Stunden je Phase ist Pflichtinhalt (VO {par}). "
-            "Bei PDF/DOCX: Stunden mit Einheit (h, Std., Stunden) angeben oder Quelldatei prüfen.")
-    elif gesamt > max_h + 1e-9:
-        add("rahmen.ueberschritten", "P-A", None, "Zeitplanung", f"Gesamtaufwand {fmt(gesamt)} h überschreitet den Rahmen von {fmt(max_h)} h.")
 
-    # Phasen aus Zeitplantabellen (Listen- und Tabellenformat nebeneinander werden beide gezeigt)
-    tab_phases = [p for t in tables for p in t["phases"]]
+def regel_rahmen(a: Antrag, p: Profil):
+    """Stundenrahmen der Verordnung. Weniger als der Rahmen ist kein Fehler."""
+    def b(regel, text):
+        return Befund(f"rahmen.{regel}", text, stelle="Zeitplanung", stufe="P-A", herkunft="verordnung")
 
-    # Anteil Dokumentation (nur Information)
-    leaves = [c for p in phases for c in (p["children"] or [p])]
-    doc_h = sum(c["hours"] for c in leaves if re.search(r"dokumentation", c["text"], re.I))
-    doc_h += sum(p["hours"] for p in tab_phases if re.search(r"dokumentation", p["text"], re.I))
+    if a.gesamt is None:
+        yield b("keine_stunden",
+                f"Keine Stundenangaben erkannt. Zeitplanung mit Stunden je Phase ist Pflichtinhalt (VO {p.paragraf}). "
+                "Bei PDF/DOCX: Stunden mit Einheit (h, Std., Stunden) angeben oder Quelldatei prüfen.")
+    elif a.gesamt > p.max_stunden + 1e-9:
+        yield b("ueberschritten",
+                f"Gesamtaufwand {fmt(a.gesamt)} h überschreitet den Rahmen von {fmt(p.max_stunden)} h.")
 
-    for no, title in empty_sections(lines):
-        add("leeres_feld.abschnitt", "E", no, title, f"Feld „{title}“ ist leer.")
 
-    # Themenabdeckung
-    lower = text.lower()
-    coverage = {}
-    for key, label, pat, stufe in TOPICS:
-        hit = re.search(pat, lower)
-        coverage[key] = bool(hit)
-        if not hit:
-            add(f"inhalt.{key}", stufe, None, "Inhalt", f"Kein Hinweis gefunden: {label}.")
+def regel_leere_felder(a: Antrag, p: Profil):
+    for no, title in empty_sections(a.dok.text.splitlines()):
+        yield Befund("leeres_feld.abschnitt", f"Feld „{title}“ ist leer.", zeile=no, stelle=title, stufe="E",
+                     herkunft="heuristik")
 
-    # Präsentationsmittel
-    pm_text = praesentation_abschnitt(text)
-    if unverneint(pm_text, MOBIL_RE):
-        add("praesentation.mobilgeraet", "P-H", None, "Präsentationsmittel", "Mobile Geräte außer dem Laptop sind in der Prüfung zu deaktivieren.")
-    if unverneint(pm_text, NETZ_RE):
-        add("praesentation.netz", "P-H", None, "Präsentationsmittel", "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")
 
-    # Text-Hygiene
-    for m in DOUBLE_WORD_RE.finditer(text):
-        no = dok.zeile_von(m.start())
-        add("text.doppeltes_wort", "P-H", no, "Antragstext", f"Doppeltes Wort „{m.group(1)}“.")
-    for m in DOUBT_RE.finditer(text):
-        no = dok.zeile_von(m.start())
-        add("text.zweifel", "E", no, "Antragstext", f"Zweifel/Alternative im Antragstext („{m.group(0).strip()}“). Vor Einreichung klären.")
-    ph = [{"typ": p.typ, "text": p.text} for p in sichtbar.platzhalter]
+def regel_themen(a: Antrag, p: Profil):
+    """Stichwort-Abdeckung der Punkte aus dem Leipziger Beanstandungskatalog."""
+    abdeckung = a.abdeckung
+    for key, label, _, stufe in TOPICS:
+        if not abdeckung[key]:
+            yield Befund(f"inhalt.{key}", f"Kein Hinweis gefunden: {label}.", stelle="Inhalt", stufe=stufe,
+                         herkunft="verordnung" if stufe == "V" else "prueferpraxis")
 
+
+def regel_praesentation(a: Antrag, p: Profil):
+    abschnitt = praesentation_abschnitt(a.dok.text)
+    for regel, muster, text in (
+            ("mobilgeraet", MOBIL_RE, "Mobile Geräte außer dem Laptop sind in der Prüfung zu deaktivieren."),
+            ("netz", NETZ_RE, "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")):
+        if unverneint(abschnitt, muster):
+            yield Befund(f"praesentation.{regel}", text, stelle="Präsentationsmittel", stufe="P-H",
+                         herkunft="prueferpraxis")
+
+
+def regel_text(a: Antrag, p: Profil):
+    for m in DOUBLE_WORD_RE.finditer(a.dok.text):
+        yield Befund("text.doppeltes_wort", f"Doppeltes Wort „{m.group(1)}“.", zeile=a.dok.zeile_von(m.start()),
+                     stelle="Antragstext", stufe="P-H", herkunft="prueferpraxis")
+    for m in DOUBT_RE.finditer(a.dok.text):
+        yield Befund("text.zweifel", f"Zweifel/Alternative im Antragstext („{m.group(0).strip()}“). Vor Einreichung klären.",
+                     zeile=a.dok.zeile_von(m.start()), stelle="Antragstext", stufe="E", herkunft="heuristik")
+
+
+REGELN = [regel_summen, regel_rahmen, regel_leere_felder, regel_themen, regel_praesentation, regel_text]
+
+
+def kennzahlen(a: Antrag, p: Profil) -> dict:
+    tab_phasen = [ph for t in a.tabellen for ph in t["phases"]]
+    blaetter = [c for ph in a.phasen for c in (ph["children"] or [ph])]
+    doku = sum(c["hours"] for c in [*blaetter, *tab_phasen] if re.search(r"dokumentation", c["text"], re.I))
     return {
-        "gesamt_stunden": gesamt,
-        "rahmen_stunden": max_h,
-        "phasen": [{"zeile": p["line"], "text": p["text"], "stunden": p["hours"],
-                    "teilaufgaben_summe": sum(c["hours"] for c in p["children"]) if p["children"] else None}
-                   for p in phases] +
-                  [{"zeile": p["line"], "text": p["text"], "stunden": p["hours"], "teilaufgaben_summe": p["teil"]}
-                   for p in tab_phases],
-        "gesamtzeilen": [{"zeile": t["line"], "stunden": t["hours"]} for t in totals],
-        "tabellen_gesamt": [t["total"]["hours"] for t in tables if t["total"]],
-        "doku_stunden": doc_h or None,
-        "abdeckung": coverage,
-        "platzhalter": ph,
-        "befunde": findings,
+        "gesamt_stunden": a.gesamt,
+        "rahmen_stunden": p.max_stunden,
+        # Listen- und Tabellenformat nebeneinander werden beide gezeigt
+        "phasen": [{"zeile": ph["line"], "text": ph["text"], "stunden": ph["hours"],
+                    "teilaufgaben_summe": sum(c["hours"] for c in ph["children"]) if ph["children"] else None}
+                   for ph in a.phasen] +
+                  [{"zeile": ph["line"], "text": ph["text"], "stunden": ph["hours"], "teilaufgaben_summe": ph["teil"]}
+                   for ph in tab_phasen],
+        "gesamtzeilen": [{"zeile": t["line"], "stunden": t["hours"]} for t in a.gesamtzeilen],
+        "tabellen_gesamt": [t["total"]["hours"] for t in a.tabellen if t["total"]],
+        "doku_stunden": doku or None,  # nur Information
+        "abdeckung": a.abdeckung,
+        "platzhalter": [{"typ": x.typ, "text": x.text} for x in a.platzhalter],
+        "beruf": p.beruf,
+        "kammer": p.kammer,
+        "prueferpraxis_belegt": p.prueferpraxis_belegt,
     }
 
 
-def rechnung_belastbar(r: dict, converted: bool) -> bool:
+def pruefe(dok: Dokument | str, profil: Profil) -> tuple[list[Befund], dict]:
+    """Befunde (bereits abgewertet und gewichtet) und Kennzahlen eines Antrags."""
+    if isinstance(dok, str):
+        dok = aus_text(dok)
+    antrag = lies_antrag(dok)
+    befunde = [b for regel in REGELN for b in regel(antrag, profil)]
+    if dok.fmt == "PDF":
+        befunde = pdf_abwerten(befunde)
+    if not profil.prueferpraxis_belegt:
+        befunde = praxis_abwerten(befunde)
+    return gewichtet(befunde), kennzahlen(antrag, profil)
+
+
+def rechnung_belastbar(kz: dict, konvertiert: bool) -> bool:
     """False, wenn die Stundensumme nur aus Bruchstücken eines extrahierten Textes stammt.
 
     Aus PDFs kommen Tabellen als Fließtext an. Ohne erkannte Gesamt- oder Summenzeile wäre der
     gemeldete Gesamtaufwand eine Zufallssumme einzelner Zeilen (z. B. 15 h statt 40 h) – dann
     lieber nichts behaupten als falsch entwarnen.
     """
-    return not converted or bool(r["gesamtzeilen"]) or bool(r["tabellen_gesamt"])
-
-
-def pdf_abwerten(befunde: list[Befund]) -> list[Befund]:
-    """Rechenbefunde aus PDF-Text sind Hinweise, keine Feststellungen.
-
-    pdftotext liefert Tabellenzeilen als Bruchstücke; Phasen- und Teilsummen daraus können
-    doppelt zählen (z. B. 78 h statt 40 h). Die Gesamtzeile und die Rahmenprüfung bleiben
-    gültig, Summenvergleiche werden auf Stufe E gesetzt und lösen keinen Exit 1 aus.
-    """
-    out = []
-    for f in befunde:
-        if f.kategorie == "rechnen":
-            if f.regel in NUR_MIT_TABELLENSTRUKTUR:
-                continue
-            f = abgewertet(f, "pdf_unsicher")
-        out.append(f)
-    return out
+    return not konvertiert or bool(kz["gesamtzeilen"]) or bool(kz["tabellen_gesamt"])
 
 
 NICHT_BELASTBAR = ("Im extrahierten Text wurde keine Gesamt- oder Summenzeile mit Stunden erkannt; "
                    "eine Stundensumme wäre nicht belastbar. Quelldatei (Markdown oder DOCX) prüfen "
                    "oder die Gesamtzeile mit Einheit schreiben („Gesamt: 40 Stunden“).")
-
-
 GRUENDE = {"immer": "Rechen- oder Rahmenbefund (P-A/P-H)",
            "strict": "--strict: Befund der Stufe P-A, P-H oder V",
            "ok": "kein Rechen-/Rahmenbefund; kein Urteil über die Genehmigungsfähigkeit"}
@@ -528,57 +587,37 @@ SCHLUSS = "Exit-Code 0 bedeutet NICHT „Antrag bestanden“. Heuristik – erse
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("datei")
-    ap.add_argument("--beruf", default=None, help="Berufsprofil: fisi (Standard), fiae, fidp, fidv")
-    ap.add_argument("--kammer", default=None, help="Kammerprofil: leipzig (Standard), allgemein")
-    ap.add_argument("--max-stunden", type=float, default=None,
-                    help="Stundenrahmen; ohne Angabe aus dem Berufsprofil (FISI 40, FIAE 80)")
+    ap.add_argument("--beruf", default=None, help="Berufsprofil aus profiles/profile.json (Standard dort)")
+    ap.add_argument("--kammer", default=None, help="Kammerprofil aus profiles/profile.json (Standard dort)")
+    ap.add_argument("--max-stunden", type=float, default=None, help="Stundenrahmen; ohne Angabe aus dem Berufsprofil")
     ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden der Stufen P-A, P-H, V")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     try:
-        profile = lade_profile()
-        beruf = (args.beruf or profile["standard"]["beruf"]).lower()
-        kammer = (args.kammer or profile["standard"]["kammer"]).lower()
-        if beruf not in profile["berufe"]:
-            raise LoadError(f"Unbekannter Beruf „{beruf}“. Bekannt: {', '.join(sorted(profile['berufe']))}.")
-        if kammer not in profile["kammern"]:
-            raise LoadError(f"Unbekannte Kammer „{kammer}“. Bekannt: {', '.join(sorted(profile['kammern']))}. "
-                            "Für eine Kammer ohne Profil --kammer allgemein verwenden.")
-        b, k = profile["berufe"][beruf], profile["kammern"][kammer]
-        max_h = args.max_stunden if args.max_stunden is not None else float(b["max_stunden"])
-        if not 0 < max_h < 10000:  # auch NaN und inf fallen hier durch
-            raise LoadError("--max-stunden muss eine positive, endliche Zahl sein.")
-        loaded = lade(Path(args.datei))
+        profil = lade_profil(args.beruf, args.kammer, args.max_stunden)
+        dok = lade(Path(args.datei))
     except LoadError as e:
         return nichts_geprueft(str(e), args.json)
-    r = analyse(loaded, max_h, b["projekt_paragraf"])
-    if not rechnung_belastbar(r, loaded.konvertiert):
-        return nichts_geprueft(NICHT_BELASTBAR, args.json, loaded.quelle)
-    befunde = r.pop("befunde")
-    if loaded.fmt == "PDF":
-        befunde = pdf_abwerten(befunde)
-    praxis = praxis_gilt(profile, beruf, kammer)
-    if not praxis:
-        befunde = praxis_abwerten(befunde)
-    g = r["gesamt_stunden"]
-    profil = PROFIL.format(beruf=b["kurz"], kammer=k["name"], h=fmt(max_h))
-    kopf = [f"Profil: {profil}. Andere Berufe/Kammern: --beruf und --kammer setzen."]
-    if not praxis:
-        kopf.append(f"HINWEIS: {k['hinweis']}")
-    kopf += [f"WARNUNG: {w}" for w in loaded.warnungen]
+    befunde, kz = pruefe(dok, profil)
+    if not rechnung_belastbar(kz, dok.konvertiert):
+        return nichts_geprueft(NICHT_BELASTBAR, args.json, dok.quelle)
+    g = kz["gesamt_stunden"]
+    kopf = [f"Profil: {profil.text}. Andere Berufe/Kammern: --beruf und --kammer setzen."]
+    if not profil.prueferpraxis_belegt:
+        kopf.append(f"HINWEIS: {profil.kammer_hinweis}")
+    kopf += [f"WARNUNG: {w}" for w in dok.warnungen]
     kopf.append(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} "
-                f"(Rahmen {fmt(max_h)} h; weniger ist kein Fehler)")
-    for ph in r["phasen"]:
+                f"(Rahmen {fmt(profil.max_stunden)} h; weniger ist kein Fehler)")
+    for ph in kz["phasen"]:
         extra = f", Teilaufgaben {fmt(ph['teilaufgaben_summe'])} h" if ph["teilaufgaben_summe"] is not None else ""
         kopf.append(f"  Z{ph['zeile']}: {fmt(ph['stunden'])} h{extra} – {ph['text'][:70]}")
-    if r["doku_stunden"]:
-        kopf.append(f"Dokumentation im Zeitplan: {fmt(r['doku_stunden'])} h (nur Information)")
-    if r["platzhalter"]:
-        kopf.append(f"Offene Platzhalter: {len(r['platzhalter'])}")
+    if kz["doku_stunden"]:
+        kopf.append(f"Dokumentation im Zeitplan: {fmt(kz['doku_stunden'])} h (nur Information)")
+    if kz["platzhalter"]:
+        kopf.append(f"Offene Platzhalter: {len(kz['platzhalter'])}")
     kopf.append("\nStufen der Befunde nach references/antragspruefung-leipzig.md.")
-    return melde(gewichtet(befunde), datei=args.datei, als_json=args.json, strict=args.strict, gruende=GRUENDE,
-                 schluss=SCHLUSS, quelle=loaded.quelle, profil=profil, kopf=kopf, hinweistexte=HINWEISTEXT,
-                 kennzahlen={**r, "beruf": beruf, "kammer": kammer, "prueferpraxis_belegt": praxis})
+    return melde(befunde, datei=args.datei, als_json=args.json, strict=args.strict, gruende=GRUENDE, schluss=SCHLUSS,
+                 quelle=dok.quelle, profil=profil.text, kopf=kopf, hinweistexte=HINWEISTEXT, kennzahlen=kz)
 
 
 if __name__ == "__main__":

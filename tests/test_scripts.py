@@ -246,6 +246,16 @@ class CheckAntrag(unittest.TestCase):
         code, r = antrag_text(text)
         self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
 
+    def test_jede_regel_nennt_ihre_herkunft(self):
+        erlaubt = {"rechnen": {"arithmetik"}, "rahmen": {"verordnung"}, "inhalt": {"prueferpraxis", "verordnung"},
+                   "praesentation": {"prueferpraxis"}, "text": {"prueferpraxis", "heuristik"}, "leeres_feld": {"heuristik"}}
+        gesehen = set()
+        for f in (FIX / "antrag-listenformat-fehler.md", FIX / "schwacher-antrag.md", FIX / "antrag-fiae-70h.md"):
+            for b in antrag(f)[1]["befunde"]:
+                self.assertIn(b["herkunft"], erlaubt[b["kategorie"]], b)
+                gesehen.add(b["kategorie"])
+        self.assertGreaterEqual(gesehen, {"rechnen", "rahmen", "inhalt", "praesentation"})
+
     def test_puffer_stimmig(self):
         _, r = antrag(FIX / "antrag-listenformat-fehler.md")
         self.assertNotIn("rechnen.gesamtsumme", regeln(r))
@@ -599,14 +609,15 @@ class AuditBefunde(unittest.TestCase):
                    "             Ausgangswerte einrichten und auswerten (2 h)        6\n"
                    "Umsetzung    Installation                                       34\n"
                    "Summe                                                           40\n")
-        r = check_antrag.analyse(pdftext, 40.0)
+        profil = check_antrag.lade_profil()
+        _, r = check_antrag.pruefe(pdftext, profil)
         self.assertEqual(r["gesamt_stunden"], 40, "die Zeile „Summe 40“ ist eine Gesamtzeile, auch ohne Einheit")
-        self.assertTrue(check_antrag.rechnung_belastbar(r, converted=True))
-        ohne = check_antrag.analyse(pdftext.replace("Summe ", "      "), 40.0)
-        self.assertFalse(check_antrag.rechnung_belastbar(ohne, converted=True))
-        self.assertTrue(check_antrag.rechnung_belastbar(ohne, converted=False))
-        gut = check_antrag.analyse(GOOD, 40.0)
-        self.assertTrue(check_antrag.rechnung_belastbar(gut, converted=True))
+        self.assertTrue(check_antrag.rechnung_belastbar(r, konvertiert=True))
+        _, ohne = check_antrag.pruefe(pdftext.replace("Summe ", "      "), profil)
+        self.assertFalse(check_antrag.rechnung_belastbar(ohne, konvertiert=True))
+        self.assertTrue(check_antrag.rechnung_belastbar(ohne, konvertiert=False))
+        _, gut = check_antrag.pruefe(GOOD, profil)
+        self.assertTrue(check_antrag.rechnung_belastbar(gut, konvertiert=True))
 
     def test_pdf_rechenbefunde_sind_nur_hinweise(self):
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -614,20 +625,22 @@ class AuditBefunde(unittest.TestCase):
         pdftext = ("Analyse – 10 Stunden\n- Ist-Aufnahme (4 h)\nUmsetzung – 20 Stunden\n"
                    "Puffer                Reserve für Fehler (2 h)\nGesamt: 20 Stunden\n")
         from _bericht import exit_stand
+        from _markdown import aus_text
+        profil = check_antrag.lade_profil()
 
-        def code(befunde):
-            return exit_stand(check_antrag.gewichtet(befunde), False)[0]
+        def lauf(text, fmt):
+            befunde, _ = check_antrag.pruefe(aus_text(text, fmt), profil)
+            return exit_stand(befunde, False)[0], befunde
 
-        roh = check_antrag.analyse(pdftext, 40.0)["befunde"]
-        self.assertEqual(code(roh), 1)
-        ab = check_antrag.pdf_abwerten(roh)
-        self.assertEqual(code(ab), 0)
+        code, roh = lauf(pdftext, "md")
+        self.assertEqual(code, 1)
+        self.assertIn("rechnen.puffer_fehlt", [f.regel for f in roh])
+        code, ab = lauf(pdftext, "PDF")
+        self.assertEqual(code, 0)
         self.assertTrue(all(f.stufe == "E" and f.stufe_katalog == "P-H" and f.hinweise == ["pdf_unsicher"]
                             for f in ab if f.kategorie == "rechnen"))
-        self.assertIn("rechnen.puffer_fehlt", [f.regel for f in roh])
         self.assertNotIn("rechnen.puffer_fehlt", [f.regel for f in ab], "ohne Tabellenstruktur nicht belastbar")
-        zuviel = check_antrag.pdf_abwerten(check_antrag.analyse("Gesamt: 48 Stunden\n", 40.0)["befunde"])
-        self.assertEqual(code(zuviel), 1, "Rahmenüberschreitung bleibt P-A")
+        self.assertEqual(lauf("Gesamt: 48 Stunden\n", "PDF")[0], 1, "Rahmenüberschreitung bleibt P-A")
 
     # --- wirtschaftlichkeit.py (P0-6) ----------------------------------------------------
     def test_kosten_tausenderpunkt(self):
@@ -1430,6 +1443,8 @@ class Profile(unittest.TestCase):
                 self.assertTrue(all(b["hinweise"] == ["nicht_uebertragbar"] and b["stufe_katalog"] == "P-H"
                                     for b in ab), ab)
                 self.assertNotIn("nicht belegt", befund_text(r), "der Hinweis steht im Feld, nicht im Meldungstext")
+                self.assertEqual({b["herkunft"] for b in ab}, {"prueferpraxis"})
+                self.assertFalse([b for b in r["befunde"] if b["herkunft"] != "prueferpraxis" and b["hinweise"]])
 
     def test_rechen_und_rahmenbefunde_bleiben_hart(self):
         text = "# Antrag\n\nAnalyse – 8 Stunden\n- Ist (3 h)\n- Soll (4 h)\nUmsetzung – 90 Stunden\nGesamt: 98 Stunden\n"
