@@ -13,6 +13,6 @@ command -v zip >/dev/null || { echo "zip nicht gefunden." >&2; exit 2; }
 rm -f "$out"
 cd "$(dirname "$root")"
 zip -qr "$out" "$name" \
-  -x "$name/.git/*" "$name/.claude/*" "$name/tests/runs/*" \
+  -x "$name/.git/*" "$name/.github/*" "$name/.claude/*" "$name/tests/runs/*" \
      '*/__pycache__/*' '*.pyc' '*.DS_Store' "$name/.gitignore"
 echo "Paket: $out ($(du -h "$out" | cut -f1), $(unzip -l "$out" | tail -1 | awk '{print $2}') Dateien)"
