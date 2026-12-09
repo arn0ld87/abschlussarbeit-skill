@@ -18,8 +18,6 @@ import json
 import sys
 from dataclasses import dataclass, field
 
-GEWICHTE = ("immer", "strict", "hinweis")
-
 
 @dataclass
 class Befund:

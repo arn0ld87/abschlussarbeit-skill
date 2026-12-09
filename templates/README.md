@@ -8,7 +8,6 @@ Alle Vorlagen enthalten Platzhalter (`[[OFFEN: …]]`, `[[NACHWEIS: …]]`, `[[Q
 | `facharbeit-schule.md` | Schulische FISI-Facharbeit | A |
 | `ihk-projektantrag.md` | IHK-Projektantrag vorschreiben/prüfen | B |
 | `ihk-projektdokumentation.md` | IHK-Projektdokumentation (Leipziger Reihenfolge) | B |
-| `deckblatt.md` | Front-Matter für das Deckblatt, Zuordnung der Felder | B |
 | `ist-soll-analyse.md` | Ist-Analyse, Soll-Konzept, Migrationsweg | B, C |
 | `anforderungskatalog.md` | Anforderungen mit Priorität und Testbezug | B, C |
 | `loesungsvergleich.md` | K.-o.-Prüfung und technischer Vergleich | B, D |
