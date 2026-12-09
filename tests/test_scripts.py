@@ -34,10 +34,17 @@ def export(quelle, fmt, ziel, **env):
                           capture_output=True, text=True, env=e)
 
 
+def funde(r, praefix):
+    """Befunde, deren Regel-ID mit praefix beginnt („geheimnis.“, „rechnen.summenzeile“)."""
+    return [f for f in r["befunde"] if f["regel"].startswith(praefix)]
+
+
+def zeilen(r, praefix):
+    return [f["zeile"] for f in funde(r, praefix)]
+
+
 def check(name):
-    out = subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(FIX / name), "--json"],
-                         capture_output=True, text=True, check=True).stdout
-    return json.loads(out)
+    return doc(FIX / name)[1]
 
 
 def wirt(*args):
@@ -48,39 +55,38 @@ def wirt(*args):
 class CheckDoc(unittest.TestCase):
     def test_techfehler(self):
         r = check("techfehler-doku.md")
-        self.assertTrue(any(s["expected"] == 41 for s in r["sum_mismatches"]), "Zeitplan-Summe 41≠40")
-        self.assertTrue(r["secrets"], "Passwort im Klartext")
-        hits = " ".join(p["match"] for p in r["phrases"])
+        self.assertTrue(any(s["daten"]["berechnet"] == 41 for s in funde(r, "rechnen.summenzeile")), "Zeitplan-Summe 41≠40")
+        self.assertTrue(funde(r, "geheimnis."), "Passwort im Klartext")
+        hits = " ".join(p["daten"]["treffer"] for p in funde(r, "floskel."))
         for w in ["heutigen digitalen welt", "entscheidende rolle", "vollumfänglich", "zukunftssicher"]:
             self.assertIn(w, hits)
 
     def test_schwacher_antrag(self):
         r = check("schwacher-antrag.md")
-        self.assertTrue(any(s["expected"] == 37 for s in r["sum_mismatches"]))
+        self.assertTrue(any(s["daten"]["berechnet"] == 37 for s in funde(r, "rechnen.summenzeile")))
 
     def test_formmaengel(self):
         r = check("gute-doku-formmaengel.md")
-        issues = " ".join(h["issue"] for h in r["heading_issues"])
-        self.assertIn("2 → 4", issues)
-        self.assertIn("6 → 8", issues)
-        self.assertIn("nur ein Unterkapitel", issues)
-        fig = " ".join(h["issue"] for h in r["figure_table_issues"])
-        self.assertIn("Bild ohne Beschriftung", fig)
-        self.assertIn("Abb. 2", fig)
-        self.assertEqual(len(r["placeholders"]), 1)
-        self.assertFalse(r["sum_mismatches"], "Summe 39 ist korrekt")
+        spruenge = " ".join(h["befund"] for h in funde(r, "gliederung.sprung"))
+        self.assertIn("2 → 4", spruenge)
+        self.assertIn("6 → 8", spruenge)
+        self.assertTrue(funde(r, "gliederung.einzelnes_unterkapitel"))
+        self.assertTrue(funde(r, "abbildung.ohne_beschriftung"))
+        self.assertIn("Abb. 2", " ".join(h["befund"] for h in funde(r, "abbildung.")))
+        self.assertEqual(len(funde(r, "platzhalter.")), 1)
+        self.assertFalse(funde(r, "rechnen."), "Summe 39 ist korrekt")
 
     def test_ki_text(self):
         r = check("ki-text-ohne-nachweise.md")
-        self.assertGreaterEqual(len(r["unsupported_claims"]), 3)
-        self.assertGreaterEqual(len(r["phrases"]), 5)
+        behauptungen = [f for f in funde(r, "beleg.") if f["regel"] != "beleg.absatz"]
+        self.assertGreaterEqual(len(behauptungen), 3)
+        self.assertGreaterEqual(len(funde(r, "floskel.")), 5)
 
     def test_beispiele_sauber(self):
         for f in (ROOT / "examples").glob("*.md"):
-            out = json.loads(subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(f), "--json"],
-                                            capture_output=True, text=True, check=True).stdout)
-            self.assertFalse(out["sum_mismatches"], f.name)
-            self.assertFalse(out["secrets"], f.name)
+            code, out = doc(f, "--strict")
+            self.assertFalse(funde(out, "rechnen."), f.name)
+            self.assertFalse(funde(out, "geheimnis."), f.name)
 
 
 def antrag(path, *extra):
@@ -94,7 +100,9 @@ def antrag(path, *extra):
 def doc(path, *extra):
     p = subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(path), "--json", *extra],
                        capture_output=True, text=True)
-    return p.returncode, json.loads(p.stdout)
+    out = json.loads(p.stdout)
+    assert out["exit_code"] == p.returncode, "JSON-exit_code muss dem Prozess-Exit-Code entsprechen"
+    return p.returncode, out
 
 
 def befund_text(r):
@@ -107,6 +115,49 @@ def regeln(r):
 
 
 GOOD = (FIX / "antrag-gut-liste.md").read_text(encoding="utf-8")
+
+
+class Bericht(unittest.TestCase):
+    """Gemeinsamer Ausgabevertrag der Prüfskripte (scripts/_bericht.py)."""
+
+    UMSCHLAG = {"datei", "exit_code", "exit_grund", "profil", "quelle", "befunde"}
+    BEFUND = {"regel", "kategorie", "stufe", "gewicht", "zeile", "stelle", "befund", "hinweise"}
+
+    def test_json_umschlag_und_befundform(self):
+        laeufe = [antrag(FIX / "schwacher-antrag.md", "--kammer", "allgemein")[1],
+                  doc(FIX / "techfehler-doku.md")[1], doc(FIX / "gute-doku-formmaengel.md", "--min-pages", "15")[1]]
+        for r in laeufe:
+            self.assertLessEqual(self.UMSCHLAG, set(r))
+            self.assertEqual(set(r["quelle"]), {"format", "konvertiert", "warnungen"})
+            self.assertTrue(r["befunde"])
+            for b in r["befunde"]:
+                self.assertLessEqual(self.BEFUND, set(b), b)
+                self.assertLessEqual(set(b) - self.BEFUND, {"stufe_katalog", "herkunft", "daten"}, b)
+                self.assertRegex(b["regel"], r"^[a-z_]+\.[a-z_]+$")
+                self.assertEqual(b["regel"].split(".")[0], b["kategorie"])
+                self.assertIn(b["gewicht"], ("immer", "strict", "hinweis"))
+        self.assertIsNone(laeufe[1]["profil"], "check_doc.py kennt kein Profil")
+        self.assertEqual({b["stufe"] for b in laeufe[1]["befunde"]}, {""}, "keine Stufe ohne Beleg")
+
+    def test_exit_code_folgt_dem_gewicht(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from _bericht import Befund, exit_stand
+        hinweis, strikt, immer = (Befund("x.y", "t", gewicht=g) for g in ("hinweis", "strict", "immer"))
+        self.assertEqual(exit_stand([], True), (0, "ok"))
+        self.assertEqual(exit_stand([hinweis], True), (0, "ok"))
+        self.assertEqual(exit_stand([hinweis, strikt], False), (0, "ok"))
+        self.assertEqual(exit_stand([hinweis, strikt], True), (1, "strict"))
+        self.assertEqual(exit_stand([strikt, immer], False), (1, "immer"))
+
+    def test_nichts_geprueft_ist_bei_allen_gleich(self):
+        for skript in ("check_antrag.py", "check_doc.py", "check_pdf.py"):
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf", "--json"],
+                               capture_output=True, text=True)
+            self.assertEqual((p.returncode, set(json.loads(p.stdout))), (2, {"exit_code", "fehler"}), skript)
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2, skript)
+            self.assertIn("Es wurde nichts geprüft (Exit-Code 2)", p.stderr, skript)
 
 
 class Markdown(unittest.TestCase):
@@ -383,7 +434,7 @@ class CheckDocFormate(unittest.TestCase):
             code, r = doc(docx)
             self.assertEqual(code, 0)
             self.assertTrue(r["quelle"]["konvertiert"])
-            self.assertTrue(r["secrets"], "Klartext-Passwort auch nach DOCX-Konvertierung gefunden")
+            self.assertTrue(funde(r, "geheimnis."), "Klartext-Passwort auch nach DOCX-Konvertierung gefunden")
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf(self):
@@ -395,7 +446,7 @@ class CheckDocFormate(unittest.TestCase):
             code, res = doc(pdf)
             self.assertEqual(code, 0)
             self.assertEqual(res["quelle"]["format"], "PDF")
-            self.assertTrue(res["secrets"])
+            self.assertTrue(funde(res, "geheimnis."))
 
 
 class Wirtschaftlichkeit(unittest.TestCase):
@@ -537,7 +588,7 @@ class AuditBefunde(unittest.TestCase):
             f = Path(d) / "s.md"
             f.write_text("# 1 Test\n\n" + "\n\n".join(funde + verweise) + "\n", encoding="utf-8")
             _, r = doc(f)
-            self.assertEqual([s["line"] for s in r["secrets"]], [3, 5, 7], r["secrets"])
+            self.assertEqual(zeilen(r, "geheimnis."), [3, 5, 7], r["befunde"])
 
     # --- check_antrag.py: keine stillen Falschwerte bei extrahiertem Text (P0-4) ---------
     def test_extrahierter_text_ohne_gesamtzeile_ist_nicht_belastbar(self):
@@ -562,16 +613,21 @@ class AuditBefunde(unittest.TestCase):
         import check_antrag
         pdftext = ("Analyse – 10 Stunden\n- Ist-Aufnahme (4 h)\nUmsetzung – 20 Stunden\n"
                    "Puffer                Reserve für Fehler (2 h)\nGesamt: 20 Stunden\n")
+        from _bericht import exit_stand
+
+        def code(befunde):
+            return exit_stand(check_antrag.gewichtet(befunde), False)[0]
+
         roh = check_antrag.analyse(pdftext, 40.0)["befunde"]
-        self.assertEqual(check_antrag.exit_code(roh, False)[0], 1)
+        self.assertEqual(code(roh), 1)
         ab = check_antrag.pdf_abwerten(roh)
-        self.assertEqual(check_antrag.exit_code(ab, False)[0], 0)
-        self.assertTrue(all(f["stufe"] == "E" and f["stufe_katalog"] == "P-H" and f["hinweise"] == ["pdf_unsicher"]
-                            for f in ab if f["kategorie"] == "rechnen"))
-        self.assertIn("rechnen.puffer_fehlt", [f["regel"] for f in roh])
-        self.assertNotIn("rechnen.puffer_fehlt", [f["regel"] for f in ab], "ohne Tabellenstruktur nicht belastbar")
+        self.assertEqual(code(ab), 0)
+        self.assertTrue(all(f.stufe == "E" and f.stufe_katalog == "P-H" and f.hinweise == ["pdf_unsicher"]
+                            for f in ab if f.kategorie == "rechnen"))
+        self.assertIn("rechnen.puffer_fehlt", [f.regel for f in roh])
+        self.assertNotIn("rechnen.puffer_fehlt", [f.regel for f in ab], "ohne Tabellenstruktur nicht belastbar")
         zuviel = check_antrag.pdf_abwerten(check_antrag.analyse("Gesamt: 48 Stunden\n", 40.0)["befunde"])
-        self.assertEqual(check_antrag.exit_code(zuviel, False)[0], 1, "Rahmenüberschreitung bleibt P-A")
+        self.assertEqual(code(zuviel), 1, "Rahmenüberschreitung bleibt P-A")
 
     # --- wirtschaftlichkeit.py (P0-6) ----------------------------------------------------
     def test_kosten_tausenderpunkt(self):
@@ -608,16 +664,15 @@ class AuditBefunde(unittest.TestCase):
             f.write_text("# 1 Test\n\nDas Kennwort: Sommer2026! steht im <Tresor>.\n\n"
                          "Passwort: <im Passwortmanager>\n\nToken: `[[OFFEN: Ablageort]]`\n", encoding="utf-8")
             _, r = doc(f)
-            self.assertEqual([s["line"] for s in r["secrets"]], [3], r["secrets"])
+            self.assertEqual(zeilen(r, "geheimnis."), [3], r["befunde"])
 
     def test_vorlage_doku_ohne_gliederungsbefund(self):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
-        self.assertEqual(r["heading_issues"], [])
+        self.assertEqual(funde(r, "gliederung."), [])
 
     def test_min_pages(self):
         _, r = doc(FIX / "gute-doku-formmaengel.md", "--min-pages", "15")
-        self.assertIn("length_warning", r)
-        self.assertIn("unter", r["length_warning"])
+        self.assertEqual([f["regel"] for f in funde(r, "umfang.")], ["umfang.unter"])
 
     # --- export.sh (P0-1, P0-2, P2-6) ----------------------------------------------------
     def test_export_ohne_toten_mermaid_zweig(self):
@@ -660,26 +715,27 @@ class RedteamSkripte(unittest.TestCase):
 
     # --- check_doc.py: Geheimnisse (S1–S4, S7) -------------------------------------------
     def test_geheimnisse_in_ueblichen_schreibweisen(self):
-        funde = ["MYSQL_ROOT_PASSWORD: Sommer2026!", "DB_PASSWORD=Sommer2026!", "**Passwort:** Sommer2026!",
+        treffer = ["MYSQL_ROOT_PASSWORD: Sommer2026!", "DB_PASSWORD=Sommer2026!", "**Passwort:** Sommer2026!",
                  "**Kennwort**: Sommer2026!", "Zugang: https://admin:Sommer2026!@host.example.org/",
                  "API_KEY_PROD = abcd1234efgh"]
         harmlos = ["Passwort: siehe Passwortmanager", "Passwort: mindestens 12 Zeichen", "Token: keiner",
                    "Secret: none", "Passwortrichtlinie: Länge vor Komplexität", "Passwortmanager: Eintrag „PBS“",
                    "Quelle: https://example.org/pfad:8443/seite", "DB_PASSWORD=${DB_PASSWORD}"]
-        _, r = doc_text("# 1 Test\n\n" + "\n\n".join(funde + harmlos) + "\n")
-        self.assertEqual([s["line"] for s in r["secrets"]], [3 + 2 * i for i in range(len(funde))], r["secrets"])
+        _, r = doc_text("# 1 Test\n\n" + "\n\n".join(treffer + harmlos) + "\n")
+        self.assertEqual(zeilen(r, "geheimnis."), [3 + 2 * i for i in range(len(treffer))], r["befunde"])
 
     def test_geheimnis_in_tabellenspalte(self):
         kopf = "# 1 Test\n\n| Benutzer | Passwort |\n|---|---|\n"
         code, r = doc_text(kopf + "| admin | Sommer2026! |\n| gast | <im Passwortmanager> |\n| x | siehe Tresor |\n", "--strict")
-        self.assertEqual([s["line"] for s in r["secrets"]], [5], r["secrets"])
+        self.assertEqual([(f["regel"], f["zeile"], f["gewicht"]) for f in funde(r, "geheimnis.")],
+                         [("geheimnis.tabellenspalte", 5, "strict")])
         self.assertEqual(code, 1)
         _, r = doc_text("# 1 Test\n\n| Zugang | Ablage Zugangsdaten |\n|---|---|\n| SSH | Passwortmanager, Eintrag PBS |\n")
-        self.assertEqual(r["secrets"], [])
+        self.assertEqual(funde(r, "geheimnis."), [])
 
     # --- check_doc.py: Summenzeilen (S10–S15) --------------------------------------------
     def _summen(self, tabelle):
-        return doc_text("# 1 K\n\n" + tabelle)[1]["sum_mismatches"]
+        return funde(doc_text("# 1 K\n\n" + tabelle)[1], "rechnen.summenzeile")
 
     def test_summenzeilen_varianten(self):
         falsch = {
@@ -712,9 +768,10 @@ class RedteamSkripte(unittest.TestCase):
         luecke = leer.replace("spürbar vereinfacht.", "spürbar vereinfacht. [[NACHWEIS: Messung]]")
         kurz = "Ceph ist ein verteiltes Speichersystem."
         _, r = doc_text("# 1 Umsetzung\n\n" + "\n\n".join([leer, belegt, luecke, kurz, "- " + leer]) + "\n")
-        kandidaten = r["paragraphs_without_evidence"]
-        self.assertEqual([k["line"] for k in kandidaten], [3], kandidaten)
-        self.assertGreaterEqual(kandidaten[0]["words"], 40)
+        kandidaten = funde(r, "beleg.absatz")
+        self.assertEqual([k["zeile"] for k in kandidaten], [3], kandidaten)
+        self.assertGreaterEqual(kandidaten[0]["daten"]["woerter"], 40)
+        self.assertEqual(kandidaten[0]["gewicht"], "hinweis")
         self.assertEqual(r["exit_code"], 0, "Kandidaten sind Hinweise und ändern den Exit-Code nicht")
 
     # --- leere Eingabe (S16) -------------------------------------------------------------

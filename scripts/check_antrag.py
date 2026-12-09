@@ -22,17 +22,15 @@ Erkannte Stundenformate: "(2 h)", "– 12 Stunden", "5 Std.", "7,5 h" und Markdo
 mit Stundenspalte (Teilaufgaben dort als Unterzeilen oder als "(2 h)" in der Tätigkeitszelle). Teilaufgaben sind Aufzählungszeilen, Phasen alle anderen Zeilen mit
 Stunden, Gesamtzeilen beginnen mit "Gesamt", "Summe" oder "Zeitplanung:".
 
-EXIT-CODE-VERTRAG (die Stichwortprüfung ist eine Heuristik):
+EXIT-CODE-VERTRAG (scripts/_bericht.py; die Stichwortprüfung ist eine Heuristik):
   0  Kein Rechen- und kein Rahmenbefund der Stufen P-A/P-H. Das heißt NICHT "Antrag bestanden"
      oder "genehmigungsfähig": Inhalts-, Präsentations- und Textbefunde stehen trotzdem im
      Bericht und ändern den Exit-Code nur mit --strict.
-  1  Mindestens ein Rechen- oder Rahmenbefund der Stufe P-A/P-H (Summenfehler, Rahmen
-     überschritten, keine Stunden erkannt). Bei PDF-Eingabe sind Summenvergleiche nur
-     Hinweise der Stufe E (Tabellen kommen als Fließtext an); die Rahmenprüfung gilt. Mit --strict zusätzlich bei jedem Befund der
-     Stufen P-A, P-H oder V (Inhalt, Präsentationsmittel, Textfehler, Pflichtangaben).
-     Befunde der Stufe E lösen nie Exit 1 aus.
-  2  Eingabe- oder Umgebungsfehler: Datei fehlt, nicht lesbar, nicht unterstützt, Konverter
-     fehlt, PDF ohne Textebene, oder im extrahierten Text (PDF/DOCX) keine Gesamtzeile
+  1  Mindestens ein Rechen- oder Rahmenbefund der Stufe P-A/P-H (Gewicht „immer“). Bei PDF-Eingabe
+     sind Summenvergleiche nur Hinweise der Stufe E (Tabellen kommen als Fließtext an); die
+     Rahmenprüfung gilt. Mit --strict zusätzlich bei jedem Befund der Stufen P-A, P-H oder V
+     (Gewicht „strict“). Befunde der Stufe E lösen nie Exit 1 aus.
+  2  Eingabe- oder Umgebungsfehler, oder im extrahierten Text (PDF/DOCX) keine Gesamtzeile
      erkennbar. Es wurde nichts geprüft.
 
 Aufruf:
@@ -43,11 +41,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from dataclasses import replace
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import Dokument, LoadError, aus_text, lade, summenart, zahl  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
@@ -61,10 +61,18 @@ HINWEISTEXT = {
 NUR_MIT_TABELLENSTRUKTUR = {"rechnen.puffer_fehlt"}
 
 
-def abgewertet(f: dict, hinweis: str) -> dict:
+def abgewertet(f: Befund, hinweis: str) -> Befund:
     """Befund als Empfehlung: Stufe E, ursprüngliche Stufe und Grund bleiben sichtbar."""
-    return {**f, "stufe": "E", "stufe_katalog": f.get("stufe_katalog", f["stufe"]),
-            "hinweise": [*f["hinweise"], hinweis]}
+    return replace(f, stufe="E", stufe_katalog=f.stufe_katalog or f.stufe, hinweise=[*f.hinweise, hinweis])
+
+
+def gewichtet(befunde: list[Befund]) -> list[Befund]:
+    """Gewicht für den Exit-Code: Rechnen und Rahmen zählen immer, andere Feststellungen mit --strict."""
+    def gewicht(f: Befund) -> str:
+        if f.kategorie in KAT_CALC and f.stufe in ("P-A", "P-H"):
+            return "immer"
+        return "strict" if f.stufe in ("P-A", "P-H", "V") else "hinweis"
+    return [replace(f, gewicht=gewicht(f)) for f in befunde]
 
 
 def lade_profile() -> dict:
@@ -80,14 +88,14 @@ def praxis_gilt(profile: dict, beruf: str, kammer: str) -> bool:
     return beruf in profile["kammern"][kammer]["prueferpraxis_berufe"]
 
 
-def praxis_abwerten(befunde: list[dict]) -> list[dict]:
+def praxis_abwerten(befunde: list[Befund]) -> list[Befund]:
     """Prüferpraxis einer anderen Kammer oder Fachrichtung ist keine Feststellung.
 
     Rechen- und Rahmenbefunde bleiben: Summen sind Arithmetik, der Rahmen steht in der Verordnung.
     """
     out = []
     for f in befunde:
-        if f["kategorie"] not in KAT_CALC and f["stufe"] in ("P-A", "P-H"):
+        if f.kategorie not in KAT_CALC and f.stufe in ("P-A", "P-H"):
             f = abgewertet(f, "nicht_uebertragbar")
         out.append(f)
     return out
@@ -372,11 +380,10 @@ def analyse(dok: Dokument | str, max_h: float, par: str = "§ 20") -> dict:
     lines = text.splitlines()
     parsed = parse_hours(lines)
     phases, totals = parsed["phases"], parsed["totals"]
-    findings: list[dict] = []
+    findings: list[Befund] = []
 
     def add(regel: str, stufe: str, zeile: int | None, stelle: str, befund: str) -> None:
-        findings.append({"regel": regel, "kategorie": regel.split(".")[0], "stufe": stufe,
-                         "zeile": zeile, "stelle": stelle, "befund": befund, "hinweise": []})
+        findings.append(Befund(regel, befund, zeile=zeile, stelle=stelle, stufe=stufe))
 
     # Teilaufgaben gegen Phase
     for ph in phases:
@@ -490,7 +497,7 @@ def rechnung_belastbar(r: dict, converted: bool) -> bool:
     return not converted or bool(r["gesamtzeilen"]) or bool(r["tabellen_gesamt"])
 
 
-def pdf_abwerten(befunde: list[dict]) -> list[dict]:
+def pdf_abwerten(befunde: list[Befund]) -> list[Befund]:
     """Rechenbefunde aus PDF-Text sind Hinweise, keine Feststellungen.
 
     pdftotext liefert Tabellenzeilen als Bruchstücke; Phasen- und Teilsummen daraus können
@@ -499,8 +506,8 @@ def pdf_abwerten(befunde: list[dict]) -> list[dict]:
     """
     out = []
     for f in befunde:
-        if f["kategorie"] == "rechnen":
-            if f["regel"] in NUR_MIT_TABELLENSTRUKTUR:
+        if f.kategorie == "rechnen":
+            if f.regel in NUR_MIT_TABELLENSTRUKTUR:
                 continue
             f = abgewertet(f, "pdf_unsicher")
         out.append(f)
@@ -512,16 +519,10 @@ NICHT_BELASTBAR = ("Im extrahierten Text wurde keine Gesamt- oder Summenzeile mi
                    "oder die Gesamtzeile mit Einheit schreiben („Gesamt: 40 Stunden“).")
 
 
-def exit_code(befunde: list[dict], strict: bool) -> tuple[int, str]:
-    """Exit-Code-Vertrag, siehe Modul-Docstring."""
-    calc = [f for f in befunde if f["kategorie"] in KAT_CALC and f["stufe"] in ("P-A", "P-H")]
-    if calc:
-        return 1, "Rechen- oder Rahmenbefund (P-A/P-H)"
-    if strict:
-        other = [f for f in befunde if f["stufe"] in ("P-A", "P-H", "V")]
-        if other:
-            return 1, "--strict: Befund der Stufe P-A, P-H oder V"
-    return 0, "kein Rechen-/Rahmenbefund; kein Urteil über die Genehmigungsfähigkeit"
+GRUENDE = {"immer": "Rechen- oder Rahmenbefund (P-A/P-H)",
+           "strict": "--strict: Befund der Stufe P-A, P-H oder V",
+           "ok": "kein Rechen-/Rahmenbefund; kein Urteil über die Genehmigungsfähigkeit"}
+SCHLUSS = "Exit-Code 0 bedeutet NICHT „Antrag bestanden“. Heuristik – ersetzt weder /fisi-ihk noch ein Review."
 
 
 def main() -> int:
@@ -549,63 +550,35 @@ def main() -> int:
             raise LoadError("--max-stunden muss eine positive, endliche Zahl sein.")
         loaded = lade(Path(args.datei))
     except LoadError as e:
-        msg = str(e)
-        if args.json:
-            print(json.dumps({"exit_code": 2, "fehler": msg}, ensure_ascii=False))
-        else:
-            print(f"Fehler: {msg}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
-        return 2
+        return nichts_geprueft(str(e), args.json)
     r = analyse(loaded, max_h, b["projekt_paragraf"])
     if not rechnung_belastbar(r, loaded.konvertiert):
-        if args.json:
-            print(json.dumps({"exit_code": 2, "fehler": NICHT_BELASTBAR,
-                              "quelle": loaded.quelle},
-                             ensure_ascii=False))
-        else:
-            print(f"Fehler: {NICHT_BELASTBAR}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
-        return 2
+        return nichts_geprueft(NICHT_BELASTBAR, args.json, loaded.quelle)
+    befunde = r.pop("befunde")
     if loaded.fmt == "PDF":
-        r["befunde"] = pdf_abwerten(r["befunde"])
+        befunde = pdf_abwerten(befunde)
     praxis = praxis_gilt(profile, beruf, kammer)
     if not praxis:
-        r["befunde"] = praxis_abwerten(r["befunde"])
-    code, grund = exit_code(r["befunde"], args.strict)
-    r.update({
-        "profil": PROFIL.format(beruf=b["kurz"], kammer=k["name"], h=fmt(max_h)),
-        "beruf": beruf,
-        "kammer": kammer,
-        "prueferpraxis_belegt": praxis,
-        "quelle": loaded.quelle,
-        "exit_code": code,
-        "exit_grund": grund,
-    })
-    if args.json:
-        print(json.dumps(r, ensure_ascii=False, indent=2))
-        return code
+        befunde = praxis_abwerten(befunde)
     g = r["gesamt_stunden"]
-    print(f"Profil: {r['profil']}. Andere Berufe/Kammern: --beruf und --kammer setzen.")
+    profil = PROFIL.format(beruf=b["kurz"], kammer=k["name"], h=fmt(max_h))
+    kopf = [f"Profil: {profil}. Andere Berufe/Kammern: --beruf und --kammer setzen."]
     if not praxis:
-        print(f"HINWEIS: {k['hinweis']}")
-    for w in loaded.warnungen:
-        print(f"WARNUNG: {w}")
-    print(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} (Rahmen {fmt(max_h)} h; weniger ist kein Fehler)")
+        kopf.append(f"HINWEIS: {k['hinweis']}")
+    kopf += [f"WARNUNG: {w}" for w in loaded.warnungen]
+    kopf.append(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} "
+                f"(Rahmen {fmt(max_h)} h; weniger ist kein Fehler)")
     for ph in r["phasen"]:
         extra = f", Teilaufgaben {fmt(ph['teilaufgaben_summe'])} h" if ph["teilaufgaben_summe"] is not None else ""
-        print(f"  Z{ph['zeile']}: {fmt(ph['stunden'])} h{extra} – {ph['text'][:70]}")
+        kopf.append(f"  Z{ph['zeile']}: {fmt(ph['stunden'])} h{extra} – {ph['text'][:70]}")
     if r["doku_stunden"]:
-        print(f"Dokumentation im Zeitplan: {fmt(r['doku_stunden'])} h (nur Information)")
-    print("\nBefunde (Stufe nach references/antragspruefung-leipzig.md):")
-    if not r["befunde"]:
-        print("  [-] -: keine")
-    for f in r["befunde"]:
-        ort = f"Zeile {f['zeile']}" if f["zeile"] else f["stelle"]
-        zusatz = "".join(" " + HINWEISTEXT[h] for h in f["hinweise"])
-        print(f"  [{f['stufe']}] {ort}: {f['befund']}{zusatz}")
+        kopf.append(f"Dokumentation im Zeitplan: {fmt(r['doku_stunden'])} h (nur Information)")
     if r["platzhalter"]:
-        print(f"\nOffene Platzhalter: {len(r['platzhalter'])}")
-    print(f"\nExit-Code {code}: {grund}.")
-    print("Exit-Code 0 bedeutet NICHT „Antrag bestanden“. Heuristik – ersetzt weder /fisi-ihk noch ein Review.")
-    return code
+        kopf.append(f"Offene Platzhalter: {len(r['platzhalter'])}")
+    kopf.append("\nStufen der Befunde nach references/antragspruefung-leipzig.md.")
+    return melde(gewichtet(befunde), datei=args.datei, als_json=args.json, strict=args.strict, gruende=GRUENDE,
+                 schluss=SCHLUSS, quelle=loaded.quelle, profil=profil, kopf=kopf, hinweistexte=HINWEISTEXT,
+                 kennzahlen={**r, "beruf": beruf, "kammer": kammer, "prueferpraxis_belegt": praxis})
 
 
 if __name__ == "__main__":
