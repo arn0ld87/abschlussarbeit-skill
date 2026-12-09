@@ -29,6 +29,10 @@ import csv
 import math
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _markdown import zahl  # noqa: E402
 
 
 def eur(x: float) -> str:
@@ -40,18 +44,10 @@ class Eingabefehler(Exception):
 
 
 def num(s: str) -> float:
-    roh = s
-    s = s.strip().replace("€", "").replace("%", "").replace("\u00a0", "").replace(" ", "")
-    if "," in s:
-        s = s.replace(".", "").replace(",", ".")
-    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
-        s = s.replace(".", "")  # 1.890 ist in deutscher Schreibweise ein Tausender
-    try:
-        x = float(s)
-    except ValueError:
-        x = math.nan
-    if not math.isfinite(x):  # auch „nan“ und „inf“, die float() annimmt
-        raise Eingabefehler(f"„{roh.strip()}“ ist keine lesbare Zahl.")
+    """Zahl nach derselben Regel wie die Prüfskripte; Unlesbares bricht hier ab."""
+    x = zahl(re.sub(r"[€%\u00a0\s]", "", s))
+    if x is None or not math.isfinite(x):
+        raise Eingabefehler(f"„{s.strip()}“ ist keine lesbare Zahl.")
     return x
 
 

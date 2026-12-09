@@ -109,6 +109,41 @@ def regeln(r):
 GOOD = (FIX / "antrag-gut-liste.md").read_text(encoding="utf-8")
 
 
+class Markdown(unittest.TestCase):
+    """scripts/_markdown.py direkt, ohne Umweg über ein Prüfskript."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import _markdown
+        cls.md = _markdown
+
+    def test_zahl_deutsche_schreibweise(self):
+        faelle = {"8": 8, "7,5": 7.5, "1.5": 1.5, "1.200": 1200, "1.200,50 €": 1200.5, "ca. 2 h": 2, "2 Std.": 2,
+                  "**40**": 40, "-3": -3, "1 890": 1890, "abc": None, "": None, "1.2.3": None, "8 von 10": None}
+        for text, erwartet in faelle.items():
+            self.assertEqual(self.md.zahl(text), erwartet, text)
+
+    def test_summenart(self):
+        faelle = {"Summe": "gesamt", "**Gesamt**": "gesamt", "Σ": "gesamt", "Gesamtkosten": "gesamt",
+                  "Zwischensumme": "teil", "Teilsumme Phase 1": "teil", "Gesamttest": None, "Analyse": None}
+        for zelle, erwartet in faelle.items():
+            self.assertEqual(self.md.summenart(zelle), erwartet, zelle)
+
+    def test_zeilen_tabellen_platzhalter(self):
+        dok = self.md.aus_text("---\ntitle: T\n---\n# 1 A\n\n| P | h |\n|---|---|\n| x | 2 |\n\n```\n| kein | Tabellenkopf |\n"
+                               "[[OFFEN: im Code]]\n```\n\n[[PRUEFEN: zwei\nZeilen]]\n")
+        self.assertEqual([z.nr for z in dok.zeilen if z.kopf], [1, 2, 3])
+        self.assertEqual([z.nr for z in dok.zeilen if z.code], [10, 11, 12, 13])
+        self.assertEqual([(t.kopf, t.zeilen, t.trennzeile) for t in dok.tabellen],
+                         [((6, ["P", "h"]), [(8, ["x", "2"])], True)])
+        self.assertEqual([(p.zeile, p.typ) for p in dok.platzhalter], [(12, "OFFEN"), (15, "PRÜFEN")])
+        self.assertEqual(dok.ohne_code().text.splitlines()[11], "", "Codezeilen geleert, Zeilennummern bleiben")
+        self.assertEqual(len(dok.ohne_code().zeilen), len(dok.zeilen))
+        kommentiert = self.md.aus_text("a\n<!-- x\ny -->\nb [[OFFEN: z]]\n").ohne_kommentare()
+        self.assertEqual(kommentiert.platzhalter[0].zeile, 4)
+
+
 class CheckAntrag(unittest.TestCase):
     """Befunde, Stufen und Fehlerbehandlung von check_antrag.py (Heuristik, siehe Exit-Code-Vertrag)."""
 
@@ -135,6 +170,30 @@ class CheckAntrag(unittest.TestCase):
                 self.assertIsInstance(b["hinweise"], list)
                 self.assertTrue(b["zeile"] is None or isinstance(b["zeile"], int))
                 self.assertNotRegex(b["stelle"], r"^Zeile \d", "die Zeile steht im Feld zeile")
+
+    # --- Verhalten seit dem gemeinsamen Dokument-Modul (2.0.0) -------------------------
+    def test_tausenderpunkt_in_stunden_faellt_auf(self):
+        code, r = antrag_text("# Antrag\n\nAnalyse – 1.200 Stunden\nGesamt: 1.200 Stunden\n")
+        self.assertEqual((code, r["gesamt_stunden"]), (1, 1200), "1.200 ist in deutscher Schreibweise 1200, nicht 1,2")
+        self.assertIn("rahmen.ueberschritten", regeln(r))
+        _, r = antrag_text("# Antrag\n\nAnalyse – 7,5 Stunden\nUmsetzung – 2.5 h\nGesamt: 10 Stunden\n")
+        self.assertEqual(([p["stunden"] for p in r["phasen"]], regeln(r).count("rechnen.gesamtsumme")), ([7.5, 2.5], 0))
+
+    def test_zwischensumme_ist_keine_phase(self):
+        tab = ("# Antrag\n\n| Phase | Stunden |\n|---|---|\n| Analyse | 8 |\n| Entwurf | 4 |\n| Zwischensumme | 12 |\n"
+               "| Umsetzung | 28 |\n| Summe | 40 |\n")
+        code, r = antrag_text(tab)
+        self.assertEqual((code, r["gesamt_stunden"], [p["text"] for p in r["phasen"]]),
+                         (0, 40, ["Analyse", "Entwurf", "Umsetzung"]), befund_text(r))
+        code, r = antrag_text("# Antrag\n\nAnalyse – 8 Stunden\nEntwurf – 4 Stunden\nZwischensumme: 12 Stunden\n"
+                              "Umsetzung – 28 Stunden\nGesamt: 40 Stunden\n")
+        self.assertEqual((code, len(r["phasen"]), len(r["gesamtzeilen"])), (0, 3, 1), befund_text(r))
+
+    def test_codeblock_ist_kein_antragstext(self):
+        text = ("# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 32 Stunden\n\n```\nbackup --keep 12 Stunden\n"
+                "Test – 5 Stunden\n```\n\nGesamt: 40 Stunden\n")
+        code, r = antrag_text(text)
+        self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
 
     def test_puffer_stimmig(self):
         _, r = antrag(FIX / "antrag-listenformat-fehler.md")

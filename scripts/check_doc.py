@@ -34,10 +34,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _textload import LoadError, load  # noqa: E402
-
-# Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
-PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]{0,1000})\]\]")
+from _markdown import Dokument, LoadError, lade, summenart, zahl  # noqa: E402
 
 # Floskeln und Muster, die Inhalt vortäuschen. (Muster, Hinweis)
 PHRASES = [
@@ -107,115 +104,35 @@ MIN_WOERTER_ABSATZ = 40  # ab dieser Länge sollte ein Absatz etwas Prüfbares e
 WORDS_PER_PAGE = 330  # grobe Schätzung: 11–12 pt, 1,5-zeilig, mit Überschriften/Tabellen
 
 
-def strip_code(lines: list[str]) -> list[tuple[int, str, bool]]:
-    """(Zeilennummer, Text, ist_code) – Codeblöcke markieren."""
-    out, in_code = [], False
-    for i, line in enumerate(lines, 1):
-        if line.strip().startswith("```") or line.strip().startswith("~~~"):
-            in_code = not in_code
-            out.append((i, line, True))
+def check_tables(dok: Dokument) -> list[dict]:
+    """Rechnet Summen- und Zwischensummenzeilen der Tabellen nach."""
+    findings = []
+    for tab in dok.tabellen:
+        data = tab.zeilen
+        if len(data) < 2:
             continue
-        out.append((i, line, in_code))
-    return out
-
-
-def front_matter_end(lines: list[str]) -> int:
-    if lines and lines[0].strip() == "---":
-        for i in range(1, len(lines)):
-            if lines[i].strip() in {"---", "..."}:
-                return i + 1
-    return 0
-
-
-EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
-
-
-def parse_number(cell: str) -> float | None:
-    """Zahl aus einer Tabellenzelle, auch mit Einheit oder „ca.“ („2 Std.“, „ca. 2 h“, „1.200,50 €“)."""
-    s = cell.strip().replace("*", "").strip()
-    m = re.fullmatch(r"(?i)(?:ca\.?|etwa|rund|~|≈)?\s*(-?[\d.,\s]*\d)\s*" + EINHEIT + r"?", s)
-    if not m:
-        return None
-    s = m.group(1).strip()
-    if not re.fullmatch(r"-?[\d.\s]*\d(,\d+)?|-?\d+(\.\d+)?", s):
-        return None
-    if "," in s:
-        s = s.replace(".", "").replace(" ", "").replace(",", ".")
-    else:
-        # 1.200 als Tausendertrennzeichen erkennen
-        if re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
-            s = s.replace(".", "")
-        s = s.replace(" ", "")
-    try:
-        return float(s)
-    except ValueError:
-        return None
-
-
-SUMROW_RE = re.compile(r"(?i)^\W*(zwischensumme|teilsumme|summe|gesamt(?:summe|kosten|aufwand|betrag|stunden|preis|zeit|dauer)?"
-                       r"|total|insgesamt|[Σ∑])(?=\W|$)")
-
-
-def table_blocks(rows: list[tuple[int, str, bool]]) -> list[list[tuple[int, list[str]]]]:
-    """Markdown-Tabellen außerhalb von Codeblöcken als Listen (Zeilennummer, Zellen), ohne Trennzeile."""
-    out, cur = [], []
-    for n, line, code in rows + [(0, "", False)]:
-        if not code and line.strip().startswith("|"):
-            if not re.fullmatch(r"\s*\|?[\s:\-|]+\|?\s*", line):
-                cur.append((n, [c.strip() for c in line.strip().strip("|").split("|")]))
-        else:
-            if len(cur) >= 2:
-                out.append(cur)
-            cur = []
-    return out
-
-
-def check_tables(rows: list[tuple[int, str, bool]]) -> list[dict]:
-    """Findet Markdown-Tabellen mit Summen-/Gesamtzeile und rechnet nach."""
-    findings, table = [], []
-
-    def evaluate(tbl):
-        body = [(n, [c.strip() for c in l.strip().strip("|").split("|")]) for n, l in tbl
-                if not re.fullmatch(r"\s*\|?[\s:\-|]+\|?\s*", l)]
-        if len(body) < 3:
-            return
-        header, data = body[0], body[1:]
-
-        def sumrow(cells):
-            # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
-            return next((m for c in cells[:2] if (m := SUMROW_RE.match(re.sub(r"[*_`]", "", c)))), None)
-
-        marks = [sumrow(cells) for _, cells in data]
+        # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
+        marks = [next((a for c in cells[:2] if (a := summenart(c))), None) for _, cells in data]
         sum_idx = [i for i, m in enumerate(marks) if m and i > 0]
         prev = -1
         for i in sum_idx:
             n, cells = data[i]
-            teil = marks[i].group(1).lower() in ("zwischensumme", "teilsumme") or i != sum_idx[-1]
+            teil = marks[i] == "teil" or i != sum_idx[-1]
             # Zwischensumme: nur die Zeilen seit der letzten Summenzeile. Endsumme: alle Wertzeilen.
             basis = [r for j, (_, r) in enumerate(data[:i]) if not marks[j] and (j > prev or not teil)]
             for col in range(len(cells)):
-                total = parse_number(cells[col])
+                total = zahl(cells[col])
                 if total is None:
                     continue
-                vals = [parse_number(r[col]) for r in basis if col < len(r)]
-                vals = [v for v in vals if v is not None]
+                vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
                 if len(vals) < 2:
                     continue
                 s = sum(vals)
+                # Kostentabellen enthalten gerundete Beträge, deshalb mit Spielraum.
                 if abs(s - total) > max(0.01, abs(total) * 0.001):
-                    colname = header[1][col] if col < len(header[1]) else f"Spalte {col+1}"
+                    colname = tab.kopf[1][col] if col < len(tab.kopf[1]) else f"Spalte {col+1}"
                     findings.append({"line": n, "column": colname, "expected": round(s, 2), "stated": total})
             prev = i
-
-    for n, line, code in rows:
-        if not code and line.strip().startswith("|"):
-            table.append((n, line))
-        else:
-            if table:
-                evaluate(table)
-            table = []
-    if table:
-        evaluate(table)
     return findings
 
 
@@ -230,25 +147,18 @@ def main() -> int:
 
     path = Path(args.file)
     try:
-        loaded = load(path)
+        loaded = lade(path)
     except LoadError as e:
         if args.json:
             print(json.dumps({"exit_code": 2, "fehler": str(e)}, ensure_ascii=False))
         else:
             print(f"Fehler: {e}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
         return 2
-    text = loaded.text
-    lines = text.splitlines()
-    fm = front_matter_end(lines)
-    rows = strip_code(lines)
-    prose = [(n, l) for n, l, code in rows if not code and n > fm]
+    rows = [(z.nr, z.text) for z in loaded.zeilen]
+    prose = [(z.nr, z.text) for z in loaded.zeilen if not z.code and not z.kopf]
 
     # Platzhalter (auch in Code relevant)
-    placeholders = []
-    for n, l, _ in rows:
-        for m in PLACEHOLDER_RE.finditer(l):
-            placeholders.append({"line": n, "type": m.group(1).replace("PRUEFEN", "PRÜFEN"),
-                                 "text": m.group(2).strip()[:100]})
+    placeholders = [{"line": p.zeile, "type": p.typ, "text": p.text[:100]} for p in loaded.platzhalter]
 
     # Floskeln
     phrases = []
@@ -292,7 +202,7 @@ def main() -> int:
 
     # Geheimnisse und öffentliche IPs
     secrets = []
-    for n, l, _ in rows:
+    for n, l in rows:
         fund = None
         for pat, hint in SECRET_PATTERNS:
             for m in re.finditer(pat, l):
@@ -312,9 +222,9 @@ def main() -> int:
                 secrets.append({"line": n, "hint": f"Öffentliche IP {ip} – anonymisieren? (Doku-Netze: 192.0.2.0/24 u. a.)"})
 
     # Geheimnisse in Tabellenspalten („| Benutzer | Passwort |“)
-    for tbl in table_blocks(rows):
-        cols = [k for k, c in enumerate(tbl[0][1]) if SECRET_COLUMN_RE.match(re.sub(r"[*_`]", "", c).strip())]
-        for n, cells in tbl[1:]:
+    for tbl in loaded.tabellen:
+        cols = [k for k, c in enumerate(tbl.kopf[1]) if SECRET_COLUMN_RE.match(re.sub(r"[*_`]", "", c).strip())]
+        for n, cells in tbl.zeilen:
             for k in cols:
                 wert = cells[k].strip() if k < len(cells) else ""
                 if len(wert) >= 4 and not ist_verweis(wert.split()[0]) and not any(s["line"] == n for s in secrets):
@@ -389,7 +299,7 @@ def main() -> int:
     if tbl_count > len(tables_cap):
         fig_issues.append({"line": None, "issue": f"{tbl_count} Tabellen, aber nur {len(tables_cap)} mit Beschriftung 'Tabelle N: …' (bei IHK-Doku empfohlen)"})
 
-    sums = check_tables(rows)
+    sums = check_tables(loaded)
 
     # Umfang
     body_text = "\n".join(l for n, l in prose)
@@ -406,7 +316,7 @@ def main() -> int:
         "paragraphs_without_evidence": unbelegt,
         "heading_issues": heading_issues, "figure_table_issues": fig_issues,
         "sum_mismatches": sums, "perspective": {"ich_form": ich, "neutral": neutral},
-        "quelle": {"format": loaded.fmt, "konvertiert": loaded.converted, "warnungen": loaded.warnings},
+        "quelle": loaded.quelle,
     }
     if args.max_pages and pages > args.max_pages:
         result["length_warning"] = f"Geschätzt {pages} Seiten > Limit {args.max_pages} (Schätzung, im exportierten PDF prüfen)"
@@ -419,7 +329,7 @@ def main() -> int:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print(f"# check_doc: {path.name}\n")
-        for w in loaded.warnings:
+        for w in loaded.warnungen:
             print(f"WARNUNG: {w}")
         print(f"Umfang: {words} Wörter, ca. {pages} Seiten Fließtext (Schätzung, {WORDS_PER_PAGE} Wörter/Seite)")
         if "length_warning" in result:

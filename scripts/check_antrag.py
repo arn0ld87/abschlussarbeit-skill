@@ -41,7 +41,6 @@ Aufruf:
 from __future__ import annotations
 
 import argparse
-import bisect
 import json
 import math
 import re
@@ -49,7 +48,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _textload import LoadError, load  # noqa: E402
+from _markdown import Dokument, LoadError, aus_text, lade, summenart, zahl  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
 PROFIL = "{beruf}, {kammer} (FIAusbV 2020, Rahmen höchstens {h} h inkl. Dokumentation)"
@@ -102,7 +101,7 @@ _TOTAL_WORT = r"(?:gesamt(?:summe|aufwand|stunden|zeit|dauer)?|summe|total|insge
 TOTAL_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r"\b|zeitplanung\s*:)", re.IGNORECASE)
 # Gesamtzeile ohne Einheit („Gesamt: 45“): nur wenn die Zeile aus Beschriftung und Zahl besteht.
 TOTAL_OHNE_EINHEIT_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")\W*(\d+(?:[.,]\d+)?)\W*$", re.IGNORECASE)
-SUMCELL_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")(?=\W|$)", re.IGNORECASE)
+TEILSUMME_RE = re.compile(r"^\W*(?:zwischensumme|teilsumme)\b", re.IGNORECASE)
 STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan)|^h$|\(h\)", re.IGNORECASE)
 KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNORECASE)
 # Teilaufgabe mit Stunden in Klammern innerhalb einer Tabellenzelle: „Ist-Prozess aufnehmen (2 h)“.
@@ -110,8 +109,6 @@ KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNOREC
 ZELLEN_TEILAUFGABE_RE = re.compile(r"\((\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)\)", re.IGNORECASE)
 LEERZEILE_RE = re.compile(r"\s*(?:([-*_])\s*){3,}")  # Trennlinie zählt nicht als Inhalt
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
-# Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
-PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]{0,1000})\]\]")
 DOUBLE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{3,})\s+\1\b", re.IGNORECASE)
 # Pfeile („Ausgangswert → Zielwert“) und Fragezeichen sind keine Zweifel und stehen auch in der Vorlage.
 DOUBT_RE = re.compile(r"ich weiß nicht|weiß ich nicht|unsicher,? ob|\bODER\b")
@@ -136,10 +133,6 @@ TOPICS = [
      r"\b\d+\s*(nutzer|benutzer|clients?|server|vms?|standorte?|mitarbeiter|geräte|endpunkte|knoten|arbeitsplätze|accounts?)", "P-H"),
     ("praesentationsmittel", "Präsentationsmittel angegeben", r"präsentationsmittel", "V"),
 ]
-
-
-def to_float(s: str) -> float:
-    return float(s.replace(",", "."))
 
 
 def fmt(x: float) -> str:
@@ -193,18 +186,20 @@ def parse_hours(lines: list[str]) -> dict:
         if re.match(r"^#\s", line):
             continue  # Dokumenttitel (Überschrift Ebene 1) ist keine Phase
         text = line.strip()
+        if TEILSUMME_RE.match(text):
+            continue  # Zwischensumme: weder Phase noch Gesamtzeile
         m = HOURS_RE.search(line)
         if TOTAL_RE.match(text):
             if m:
-                totals.append({"line": no, "hours": to_float(m.group(1)), "text": text})
+                totals.append({"line": no, "hours": zahl(m.group(1)), "text": text})
             elif (ohne := TOTAL_OHNE_EINHEIT_RE.match(text)):
-                totals.append({"line": no, "hours": to_float(ohne.group(1)), "text": text})
+                totals.append({"line": no, "hours": zahl(ohne.group(1)), "text": text})
             continue
         if not m:
             if re.match(r"^#{2,6}\s", line):
                 neu_beginnen = True
             continue
-        hours = to_float(m.group(1))
+        hours = zahl(m.group(1))
         if BULLET_RE.match(line):
             indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
             ph = phases[-1] if phases and not neu_beginnen else None
@@ -299,7 +294,7 @@ def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
     return False
 
 
-def parse_tables(lines: list[str]) -> list[dict]:
+def parse_tables(dok: Dokument) -> list[dict]:
     """Findet Tabellen mit Stundenspalte und Summenzeile.
 
     Liefert je Tabelle auch die Phasen (eine je Gruppe) mit Stunden und, falls vorhanden, der
@@ -307,76 +302,73 @@ def parse_tables(lines: list[str]) -> list[dict]:
     Phasenzeile („| Analyse | Ist-Aufnahme (2 h), Anforderungen (1 h) | 3 h |“).
     """
     out = []
-    i = 0
-    while i < len(lines):
-        if lines[i].lstrip().startswith("|") and i + 1 < len(lines) and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[i + 1]):
-            header = [c.strip() for c in lines[i].strip().strip("|").split("|")]
-            col = next((k for k, c in enumerate(header)
-                        if STUNDENSPALTE_RE.search(c) and not KEINE_STUNDENSPALTE_RE.search(c)), None)
-            j = i + 2
-            rows = []
-            while j < len(lines) and lines[j].lstrip().startswith("|"):
-                rows.append((j + 1, [c.strip() for c in lines[j].strip().strip("|").split("|")]))
-                j += 1
-            if col is not None:
-                # Gruppen bilden: Zeile mit Beschriftung in Spalte 1, darunter Unterzeilen ohne Beschriftung.
-                # Zwei übliche Schreibweisen:
-                #   a) Phasenzeile nur mit Zahl („| **Analyse** | | **8** |“): die Zahl ist eine
-                #      Zwischensumme der Unterzeilen und zählt nicht doppelt.
-                #   b) Phasenzeile nennt schon die erste Aufgabe („| Analyse | Ist-Aufnahme | 5 |“):
-                #      die Zahl gehört zu dieser Aufgabe und zählt mit.
-                groups, total = [], None
-                for no, cells in rows:
-                    if col >= len(cells):
-                        continue
-                    label = re.sub(r"[*_]", "", cells[0]).strip()
-                    num = re.search(r"(\d+(?:[.,]\d+)?)", cells[col].replace("*", ""))
-                    hours = to_float(num.group(1)) if num else None
-                    if any(SUMCELL_RE.match(re.sub(r"[*_`]", "", c)) for k, c in enumerate(cells) if k != col):
-                        if hours is not None:
-                            total = {"line": no, "hours": hours}
-                    elif label or not groups:
-                        eigene_aufgabe = any(c.strip(" *_") for k, c in enumerate(cells) if k not in (0, col))
-                        zellen = [to_float(m.group(1)) for k, c in enumerate(cells) if k not in (0, col)
-                                  for m in ZELLEN_TEILAUFGABE_RE.finditer(c)]
-                        groups.append({"line": no, "label": label, "hours": hours, "children": [],
-                                       "eigene_aufgabe": eigene_aufgabe, "zellen": zellen})
-                    elif hours is not None:
-                        groups[-1]["children"].append(hours)
-                body, subtotals, phases = [], [], []
-                for g in groups:
-                    teil = None
-                    if g["children"] and g["eigene_aufgabe"]:
-                        h = sum(g["children"]) + (g["hours"] or 0)
-                    elif g["children"]:
-                        h = teil = sum(g["children"])
-                        if g["hours"] is not None and abs(g["hours"] - teil) > 1e-9:
-                            subtotals.append({"line": g["line"], "label": g["label"], "hours": g["hours"],
-                                              "sum": teil, "art": "Unterzeilen"})
-                            h = g["hours"]
-                    elif g["hours"] is not None:
-                        h = g["hours"]
-                        if g["zellen"]:
-                            teil = sum(g["zellen"])
-                            if abs(h - teil) > 1e-9:
-                                subtotals.append({"line": g["line"], "label": g["label"], "hours": h,
-                                                  "sum": teil, "art": "Teilaufgaben"})
-                    else:
-                        continue
-                    body.append(teil if g["children"] and not g["eigene_aufgabe"] else h)
-                    phases.append({"line": g["line"], "text": g["label"], "hours": h, "teil": teil})
-                if body:
-                    out.append({"start": i + 1, "sum": sum(body), "total": total, "subtotals": subtotals,
-                                "phases": phases})
-            i = j
-        else:
-            i += 1
+    for tab in dok.tabellen:
+        col = next((k for k, c in enumerate(tab.kopf[1])
+                    if STUNDENSPALTE_RE.search(c) and not KEINE_STUNDENSPALTE_RE.search(c)), None)
+        if col is None or not tab.trennzeile:
+            continue
+        # Gruppen bilden: Zeile mit Beschriftung in Spalte 1, darunter Unterzeilen ohne Beschriftung.
+        # Zwei übliche Schreibweisen:
+        #   a) Phasenzeile nur mit Zahl („| **Analyse** | | **8** |“): die Zahl ist eine
+        #      Zwischensumme der Unterzeilen und zählt nicht doppelt.
+        #   b) Phasenzeile nennt schon die erste Aufgabe („| Analyse | Ist-Aufnahme | 5 |“):
+        #      die Zahl gehört zu dieser Aufgabe und zählt mit.
+        groups, total = [], None
+        for no, cells in tab.zeilen:
+            if col >= len(cells):
+                continue
+            label = re.sub(r"[*_]", "", cells[0]).strip()
+            num = re.search(r"(\d+(?:[.,]\d+)?)", cells[col].replace("*", ""))
+            hours = zahl(num.group(1)) if num else None
+            arten = {summenart(c) for k, c in enumerate(cells) if k != col}
+            if "gesamt" in arten:
+                if hours is not None:
+                    total = {"line": no, "hours": hours}
+            elif "teil" in arten:
+                continue  # Zwischensumme: keine Phase, zählt nicht mit
+            elif label or not groups:
+                eigene_aufgabe = any(c.strip(" *_") for k, c in enumerate(cells) if k not in (0, col))
+                teile = [zahl(m.group(1)) for k, c in enumerate(cells) if k not in (0, col)
+                         for m in ZELLEN_TEILAUFGABE_RE.finditer(c)]
+                groups.append({"line": no, "label": label, "hours": hours, "children": [],
+                               "eigene_aufgabe": eigene_aufgabe, "zellen": teile})
+            elif hours is not None:
+                groups[-1]["children"].append(hours)
+        body, subtotals, phases = [], [], []
+        for g in groups:
+            teil = None
+            if g["children"] and g["eigene_aufgabe"]:
+                h = sum(g["children"]) + (g["hours"] or 0)
+            elif g["children"]:
+                h = teil = sum(g["children"])
+                if g["hours"] is not None and abs(g["hours"] - teil) > 1e-9:
+                    subtotals.append({"line": g["line"], "label": g["label"], "hours": g["hours"],
+                                      "sum": teil, "art": "Unterzeilen"})
+                    h = g["hours"]
+            elif g["hours"] is not None:
+                h = g["hours"]
+                if g["zellen"]:
+                    teil = sum(g["zellen"])
+                    if abs(h - teil) > 1e-9:
+                        subtotals.append({"line": g["line"], "label": g["label"], "hours": h,
+                                          "sum": teil, "art": "Teilaufgaben"})
+            else:
+                continue
+            body.append(teil if g["children"] and not g["eigene_aufgabe"] else h)
+            phases.append({"line": g["line"], "text": g["label"], "hours": h, "teil": teil})
+        if body:
+            out.append({"start": tab.kopf[0], "sum": sum(body), "total": total, "subtotals": subtotals,
+                        "phases": phases})
     return out
 
 
-def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
-    # HTML-Kommentare sind kein Antragstext; Zeilenumbrüche bleiben, damit Zeilennummern stimmen.
-    text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+def analyse(dok: Dokument | str, max_h: float, par: str = "§ 20") -> dict:
+    if isinstance(dok, str):
+        dok = aus_text(dok)
+    # Kommentare und Codeblöcke sind kein Antragstext; die Zeilennummern bleiben erhalten.
+    sichtbar = dok.ohne_kommentare()
+    dok = sichtbar.ohne_code()
+    text = dok.text
     lines = text.splitlines()
     parsed = parse_hours(lines)
     phases, totals = parsed["phases"], parsed["totals"]
@@ -412,7 +404,7 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
         add("rechnen.puffer_fehlt", "E", None, "Zeitplanung", "Puffer steht im Plan, ist aber nicht in der Gesamtsumme enthalten.")
 
     # Tabellen
-    tables = parse_tables(lines)
+    tables = parse_tables(dok)
     for t in tables:
         for st in t["subtotals"]:
             add("rechnen.tabelle_phase", "P-H", st["line"], "Zeitplanung",
@@ -463,19 +455,13 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
         add("praesentation.netz", "P-H", None, "Präsentationsmittel", "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")
 
     # Text-Hygiene
-    # Zeilennummer über Zeilenanfänge (bisect) statt text.count je Treffer: sonst quadratisch.
-    starts = [0] + [m.end() for m in re.finditer("\n", text)]
-
-    def zeile(pos: int) -> int:
-        return bisect.bisect_right(starts, pos)
-
     for m in DOUBLE_WORD_RE.finditer(text):
-        no = zeile(m.start())
+        no = dok.zeile_von(m.start())
         add("text.doppeltes_wort", "P-H", no, "Antragstext", f"Doppeltes Wort „{m.group(1)}“.")
     for m in DOUBT_RE.finditer(text):
-        no = zeile(m.start())
+        no = dok.zeile_von(m.start())
         add("text.zweifel", "E", no, "Antragstext", f"Zweifel/Alternative im Antragstext („{m.group(0).strip()}“). Vor Einreichung klären.")
-    ph = [{"typ": m.group(1), "text": m.group(2).strip()} for m in PLACEHOLDER_RE.finditer(text)]
+    ph = [{"typ": p.typ, "text": p.text} for p in sichtbar.platzhalter]
 
     return {
         "gesamt_stunden": gesamt,
@@ -561,7 +547,7 @@ def main() -> int:
         max_h = args.max_stunden if args.max_stunden is not None else float(b["max_stunden"])
         if not 0 < max_h < 10000:  # auch NaN und inf fallen hier durch
             raise LoadError("--max-stunden muss eine positive, endliche Zahl sein.")
-        loaded = load(Path(args.datei))
+        loaded = lade(Path(args.datei))
     except LoadError as e:
         msg = str(e)
         if args.json:
@@ -569,11 +555,11 @@ def main() -> int:
         else:
             print(f"Fehler: {msg}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
         return 2
-    r = analyse(loaded.text, max_h, b["projekt_paragraf"])
-    if not rechnung_belastbar(r, loaded.converted):
+    r = analyse(loaded, max_h, b["projekt_paragraf"])
+    if not rechnung_belastbar(r, loaded.konvertiert):
         if args.json:
             print(json.dumps({"exit_code": 2, "fehler": NICHT_BELASTBAR,
-                              "quelle": {"format": loaded.fmt, "konvertiert": True, "warnungen": loaded.warnings}},
+                              "quelle": loaded.quelle},
                              ensure_ascii=False))
         else:
             print(f"Fehler: {NICHT_BELASTBAR}\nEs wurde nichts geprüft (Exit-Code 2).", file=sys.stderr)
@@ -589,7 +575,7 @@ def main() -> int:
         "beruf": beruf,
         "kammer": kammer,
         "prueferpraxis_belegt": praxis,
-        "quelle": {"format": loaded.fmt, "konvertiert": loaded.converted, "warnungen": loaded.warnings},
+        "quelle": loaded.quelle,
         "exit_code": code,
         "exit_grund": grund,
     })
@@ -600,7 +586,7 @@ def main() -> int:
     print(f"Profil: {r['profil']}. Andere Berufe/Kammern: --beruf und --kammer setzen.")
     if not praxis:
         print(f"HINWEIS: {k['hinweis']}")
-    for w in loaded.warnings:
+    for w in loaded.warnungen:
         print(f"WARNUNG: {w}")
     print(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} (Rahmen {fmt(max_h)} h; weniger ist kein Fehler)")
     for ph in r["phasen"]:
