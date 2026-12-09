@@ -11,6 +11,7 @@ Anlass: Der Skill soll über FISI und die IHK zu Leipzig hinaus nutzbar sein und
 - **Komplettpaket:** `.github/bundle/bundle.sh` baut `fisi-abschlussarbeit-<Version>.zip` mit Skill, Oberfläche (`GUI_DIR`, Standard `../gui`), Startdateien für macOS, Linux und Windows und einer Anleitung für Einsteiger (`LIESMICH.md`). Der Release-Workflow hängt es neben dem reinen Skill-Paket an. `start-windows.bat` ist ungetestet.
 - **Tests:** Klassen `Profile` (7) und `RedteamRepo` (10: präparierte Eingaben mit Zeitgrenze, Binär- und Steuerzeichen, Dateinamen mit Shell-Zeichen, unsichtbare Unicode-Zeichen, Anweisungen in HTML-Kommentaren, Geheimnisse und private Pfade, Skripte ohne Netz und `eval`, Workflow-Härtung). 111 Tests.
 - Neu: `README.en.md`, `CONTRIBUTING.md`, `LICENSE` (MIT, wie im Sammel-Repository), Vorlagen für Issues und Pull Requests. `README.md` ohne privaten Pfad. `dist.sh` lässt `.github/` aus dem Paket.
+- `dist.sh`: Der Ordner im Paket heißt jetzt immer `abschlussarbeit` (Name aus `SKILL.md`). Bisher hieß er wie das Klon-Verzeichnis; in einem Klon namens `abschlussarbeit-skill` entstand ein Paket mit falschem Skill-Ordner. Gefunden durch den ersten CI-Lauf (`RedteamSkripte.test_dist_paket`).
 
 ## 1.5.3 – 2026-12-05
 Anlass: Beim Hyper-V-Antrag (Zeitplan als Tabelle, Teilaufgaben mit Stunden in der Tätigkeitsspalte) lieferte `check_antrag.py` `"phasen": []` und prüfte nur die Gesamtsumme.
