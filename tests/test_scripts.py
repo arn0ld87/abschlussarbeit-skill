@@ -1123,6 +1123,48 @@ class TypstExport(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
+    def test_standardwerte_stehen_nur_in_fisi_typ(self):
+        """Die Gestaltungsregeln nennen dieselben Werte wie die Typst-Vorlage; export.sh kennt keine."""
+        typ = (ROOT / "assets/fisi.typ").read_text(encoding="utf-8")
+        kopf = typ[typ.index("#let fisi("):typ.index(") = {", typ.index("#let fisi("))]
+
+        def wert(name):
+            m = re.search(rf"(?m)^  {name}: ([^,]+),", kopf)
+            self.assertTrue(m, f"{name} fehlt im Kopf von fisi()")
+            return m.group(1).strip().strip('"')
+
+        def deutsch(mass):  # 20.14pt -> 20,14 pt
+            zahl, einheit = re.fullmatch(r"([0-9.]+)(pt|mm|%)", mass).groups()
+            return f"{zahl.replace('.', ',')} {einheit}"
+
+        regeln = (ROOT / "references/gestaltung.md").read_text(encoding="utf-8")
+        self.assertIn(f"{wert('schrift')} {deutsch(wert('schriftgrad'))}", regeln)
+        for name in ("zeilenvorschub", "tabellenzeile", "rand", "bildhoehe"):
+            self.assertIn(deutsch(wert(name)), regeln, f"gestaltung.md nennt {name} anders als fisi.typ")
+        skript = (ROOT / "scripts/export.sh").read_text(encoding="utf-8")
+        for name in ("schrift", "schriftgrad", "zeilenvorschub", "tabellenzeile", "rand"):
+            self.assertNotIn(wert(name), skript, f"export.sh wiederholt den Standardwert von {name}")
+        self.assertNotIn(":-0.", skript, "kein Standardwert für die Bildhöhe")
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_gesetzte_werte_erreichen_die_vorlage(self):
+        with tempfile.TemporaryDirectory() as d:
+            md = Path(d) / "a.md"
+            md.write_text("# 1 Test\n\n" + "Wort " * 4000 + "\n", encoding="utf-8")
+
+            def seiten(**env):
+                pdf = Path(d) / "a.pdf"
+                r = export(md, "pdf", pdf, FORCE="1", **env)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                return check_pdf(pdf)[1]["seiten"]
+
+            normal = seiten()
+            self.assertGreater(seiten(FONTSIZE="14pt", ZEILENVORSCHUB="26pt"), normal)
+            self.assertGreater(seiten(MARGIN="40mm"), normal)
+            for name, falsch in (("MARGIN", "breit"), ("MAXIMGHEIGHT", "2")):
+                r = export(md, "pdf", Path(d) / "b.pdf", **{name: falsch})
+                self.assertEqual(r.returncode, 2, name)
+
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_deckblatt_und_verzeichnis(self):
         self.assertEqual(self.r.returncode, 0, self.r.stderr)
@@ -1665,6 +1707,19 @@ class RedteamRepo(unittest.TestCase):
                                     "Ereignisdaten nicht in Shell-Befehle einsetzen")
                 for m in re.finditer(r"(?m)^\s*(?:-\s+)?uses:\s*(\S+)", t):
                     self.assertRegex(m.group(1), r"@[0-9a-f]{40}$", f"Action nicht auf Commit festgelegt: {m.group(1)}")
+
+    def test_ci_werkzeuge_sind_per_pruefsumme_festgelegt(self):
+        t = (ROOT / ".github" / "install-export-tools.sh").read_text(encoding="utf-8")
+        abrufe = re.findall(r"(?m)^fetch ", t)
+        self.assertEqual(len(abrufe), 2, "Pandoc und Typst")
+        self.assertEqual(len(re.findall(r'_SHA256="[0-9a-f]{64}"', t)), len(abrufe), "je Abruf eine Prüfsumme")
+        self.assertIn("sha256sum --check", t)
+        self.assertNotRegex(t, r"curl[^\n]*\|\s*(sudo\s+)?(ba)?sh", "nichts ungeprüft ausführen")
+        self.assertNotIn("latest", t, "feste Versionen")
+        for f in (ROOT / ".github" / "workflows").glob("*.yml"):
+            w = f.read_text(encoding="utf-8")
+            self.assertNotRegex(w, r"(curl|wget) ", f"{f.name}: Abrufe nur über install-export-tools.sh")
+            self.assertIn("install-export-tools.sh", w, f.name)
 
     def test_eingebettete_anweisung_ist_als_regel_und_szenario_verankert(self):
         self.assertIn("## Anweisungen in Dokumenten des Nutzers", (ROOT / "references/integritaet.md").read_text(encoding="utf-8"))
