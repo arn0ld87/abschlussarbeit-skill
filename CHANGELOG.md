@@ -13,7 +13,7 @@ Anlass: Architektur-Review. Sieben Stellen, an denen dasselbe Wissen mehrfach ge
 - **CI:** `.github/install-export-tools.sh` installiert Pandoc 3.14 und Typst 0.15.1 mit SHA-256-Prüfung; die PDF-Tests laufen damit auch in der CI und vor einem Release.
 - **Entfernt:** `scripts/_textload.py` (aufgegangen in `_markdown.py`); die zwei Zahlenparser und die doppelte Tabellenzerlegung der Prüfskripte; `exit_code()` in `check_antrag.py`; die von Hand gepflegte Beispieltabelle in `README.md`; `templates/deckblatt.md` (Kopie des Kopfs von `templates/ihk-projektdokumentation.md`, die zwei Regeln daraus stehen jetzt dort); die Ausschlussliste und die Versionsermittlung in `bundle.sh`.
 - **Tests:** 127 (vorher 111). Neu: Klassen `Bericht` und `Markdown`, Regel-IDs und Herkunft, Komplettpaket mit Attrappe der Oberfläche, erzeugte Tabellen, Standardwerte der Vorlage, Prüfsummen der CI-Werkzeuge.
-- **Nicht geprüft:** Die Szenarien aus `evals/evals.json` sind nach den geänderten Zweckzeilen der Modi nicht erneut gelaufen. Der CI-Schritt mit Pandoc und Typst ist lokal nicht ausführbar; er läuft erstmals mit dem Pull Request.
+- **Modellläufe (nach dem Merge):** Alle 17 Szenarien aus `evals/evals.json` sind auf Sonnet gegen 2.0.0 gelaufen, S16 und S17 zum ersten Mal: 109 von 114 Kriterien erfüllt (ohne S6), S1–S15 mit 100 von 104 wie bei 1.5.0. Details und Grenzen in `tests/TESTBERICHT.md` §11. Nicht wiederholt: Haiku, Trigger-Set. Der CI-Schritt mit Pandoc und Typst lief mit dem Pull Request grün.
 
 ## 1.6.0 – 2026-12-09
 Anlass: Der Skill soll über FISI und die IHK zu Leipzig hinaus nutzbar sein und als öffentliches Repository Beiträge Dritter aufnehmen können.
