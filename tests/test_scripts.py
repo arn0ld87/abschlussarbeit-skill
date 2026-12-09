@@ -925,6 +925,53 @@ class RedteamSkripte(unittest.TestCase):
                                env={**os.environ, "FORCE": "0"})
             self.assertEqual(p.returncode, 2, "FORCE=0 ersetzt nicht")
 
+    def test_dist_nennt_name_und_version(self):
+        def frage(option):
+            return subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), option], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(frage("--name"), "abschlussarbeit")
+        self.assertRegex(frage("--version"), r"^\d+\.\d+\.\d+$")
+        self.assertIn(f"## {frage('--version')} ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        # einzige Stelle: weder das Komplettpaket noch der Release-Workflow lesen den Changelog selbst
+        for datei in (".github/bundle/bundle.sh", ".github/workflows/release.yml"):
+            text = (ROOT / datei).read_text(encoding="utf-8")
+            self.assertNotIn("sed -n", text, datei)
+            self.assertIn("--version", text, datei)
+
+    @unittest.skipUnless(shutil.which("zip") and shutil.which("rsync"), "zip oder rsync fehlt")
+    def test_komplettpaket(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            gui = Path(d) / "gui"
+            (gui / "tests").mkdir(parents=True)
+            (gui / "__pycache__").mkdir()
+            (gui / "fisi-gui.py").write_text("print('Attrappe')\n", encoding="utf-8")
+            (gui / "tests" / "test_gui.py").write_text("", encoding="utf-8")
+            (gui / "__pycache__" / "x.pyc").write_text("", encoding="utf-8")
+            ziel = Path(d) / "paket.zip"
+            env = {**os.environ, "GUI_DIR": str(gui)}
+            sh = ["bash", str(ROOT / ".github/bundle/bundle.sh"), str(ziel)]
+            p = subprocess.run(sh, capture_output=True, text=True, env=env)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            namen = subprocess.run(["unzip", "-Z1", str(ziel)], capture_output=True, text=True).stdout.splitlines()
+            kopf = {n.split("/")[0] for n in namen}
+            self.assertEqual(len(kopf), 1, "genau ein Ordner im Paket")
+            top = kopf.pop()
+            self.assertRegex(top, r"^fisi-abschlussarbeit-\d+\.\d+\.\d+$")
+            for pflicht in ("LIESMICH.md", "start-mac.command", "start-linux.sh", "start-windows.bat",
+                            "abschlussarbeit/SKILL.md", "abschlussarbeit/scripts/_bericht.py", "gui/fisi-gui.py"):
+                self.assertIn(f"{top}/{pflicht}", namen)
+            alle = "\n".join(namen)
+            for verboten in ("/.git/", "/.github/", "tests/runs/", "__pycache__", ".pyc", "gui/tests/", "skill.zip"):
+                self.assertNotIn(verboten, alle)
+            # derselbe Skill wie im Einzelpaket
+            einzel = Path(d) / "skill.zip"
+            subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), str(einzel)], check=True, capture_output=True)
+            skill = set(subprocess.run(["unzip", "-Z1", str(einzel)], capture_output=True, text=True).stdout.splitlines())
+            self.assertEqual({n[len(top) + 1:] for n in namen if n.startswith(f"{top}/abschlussarbeit/")}, skill)
+            self.assertEqual(subprocess.run(sh, capture_output=True, env=env).returncode, 2, "ersetzt nicht ohne FORCE")
+            leer = subprocess.run(sh, capture_output=True, text=True, env={**os.environ, "GUI_DIR": d + "/fehlt", "FORCE": "1"})
+            self.assertEqual(leer.returncode, 2, "fehlende Oberfläche ist ein Umgebungsfehler")
+
 
 class Referenzen(unittest.TestCase):
     """Welle 2: Die Referenzen widersprechen sich nicht und folgen den Merkblättern (Abruf 02.12.2026)."""
