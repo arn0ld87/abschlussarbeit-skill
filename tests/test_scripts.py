@@ -101,6 +101,11 @@ def befund_text(r):
     return " ".join(f["befund"] for f in r["befunde"])
 
 
+def regeln(r):
+    """Regel-IDs der Befunde: Tests erkennen Befunde daran, nicht am Wortlaut."""
+    return [f["regel"] for f in r["befunde"]]
+
+
 GOOD = (FIX / "antrag-gut-liste.md").read_text(encoding="utf-8")
 
 
@@ -112,18 +117,28 @@ class CheckAntrag(unittest.TestCase):
         text = befund_text(r)
         self.assertEqual(code, 1)
         self.assertIn("12 h, die Teilaufgaben ergeben 11 h", text)
-        self.assertIn("Mehrere Gesamtsummen", text)
-        self.assertIn("Feld „7. Anlagen“ ist leer", text)
-        stufen = {f["befund"]: f["stufe"] for f in r["befunde"]}
-        self.assertEqual(stufen["Feld „7. Anlagen“ ist leer."], "E", "leeres Feld steht nicht im L-CL-Katalog")
-        self.assertTrue(all(s == "E" for b, s in stufen.items() if b.startswith("Mehrere Gesamtsummen")))
-        for w in ["Mobile Geräte", "Kein Internet/WLAN", "Testdokumentation", "Mengengerüst"]:
-            self.assertIn(w, text)
+        stufen = {f["regel"]: f["stufe"] for f in r["befunde"]}
+        self.assertEqual(stufen["leeres_feld.abschnitt"], "E", "leeres Feld steht nicht im L-CL-Katalog")
+        self.assertEqual(stufen["rechnen.mehrere_summen"], "E")
+        self.assertEqual([(f["stelle"], f["zeile"] > 0) for f in r["befunde"] if f["kategorie"] == "leeres_feld"],
+                         [("7. Anlagen", True)])
+        for regel in ["praesentation.mobilgeraet", "praesentation.netz", "inhalt.testdoku", "inhalt.mengengeruest"]:
+            self.assertIn(regel, stufen)
         self.assertEqual(r["gesamt_stunden"], 40)
+
+    def test_regel_ids_sind_stabil_und_wohlgeformt(self):
+        for f in (FIX / "antrag-listenformat-fehler.md", FIX / "schwacher-antrag.md", FIX / "antrag-zweifel-umbruch.md"):
+            _, r = antrag(f)
+            for b in r["befunde"]:
+                self.assertRegex(b["regel"], r"^[a-z_]+\.[a-z_]+$")
+                self.assertEqual(b["regel"].split(".")[0], b["kategorie"])
+                self.assertIsInstance(b["hinweise"], list)
+                self.assertTrue(b["zeile"] is None or isinstance(b["zeile"], int))
+                self.assertNotRegex(b["stelle"], r"^Zeile \d", "die Zeile steht im Feld zeile")
 
     def test_puffer_stimmig(self):
         _, r = antrag(FIX / "antrag-listenformat-fehler.md")
-        self.assertNotIn("passt nicht zu den Phasen", befund_text(r))
+        self.assertNotIn("rechnen.gesamtsumme", regeln(r))
 
     def test_tabelle_summe(self):
         code, r = antrag(FIX / "schwacher-antrag.md")
@@ -185,7 +200,7 @@ class CheckAntrag(unittest.TestCase):
         try:
             code, r = antrag(p)
             self.assertEqual(code, 1)
-            self.assertTrue(any(f["stufe"] == "P-A" and "überschreitet" in f["befund"] for f in r["befunde"]))
+            self.assertTrue(any(f["stufe"] == "P-A" and f["regel"] == "rahmen.ueberschritten" for f in r["befunde"]))
         finally:
             p.unlink()
 
@@ -369,7 +384,7 @@ class AuditBefunde(unittest.TestCase):
         kats = [f["kategorie"] for f in r["befunde"]]
         self.assertNotIn("praesentation", kats, befund_text(r))
         self.assertNotIn("leeres_feld", kats, befund_text(r))
-        self.assertNotIn("Zweifel", befund_text(r))
+        self.assertNotIn("text.zweifel", regeln(r))
 
     def test_verneinte_praesentationsmittel(self):
         kopf = "# Antrag\n\n## Zeitplan\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n\n## Präsentationsmittel\n"
@@ -386,7 +401,7 @@ class AuditBefunde(unittest.TestCase):
         self.assertEqual(r["gesamt_stunden"], 28)
         self.assertFalse([f for f in r["befunde"] if f["kategorie"] == "rechnen"], befund_text(r))
         _, r = antrag_text(tab.replace("| Anforderungen | 3 |", "| Anforderungen | 2 |"))
-        self.assertTrue(any("Analyse" in f["befund"] and f["kategorie"] == "rechnen" for f in r["befunde"]),
+        self.assertTrue(any("Analyse" in f["befund"] and f["regel"] == "rechnen.tabelle_phase" for f in r["befunde"]),
                         "Zwischensumme 8 h gegen Unterzeilen 7 h muss auffallen")
 
     def test_intern_extern_wortgrenze(self):
@@ -400,10 +415,10 @@ class AuditBefunde(unittest.TestCase):
 
     def _pm(self, satz):
         _, r = antrag_text(self.PM_KOPF + satz + "\n")
-        return sorted(f["befund"][:6] for f in r["befunde"] if f["kategorie"] == "praesentation")
+        return sorted(f["regel"] for f in r["befunde"] if f["kategorie"] == "praesentation")
 
     def test_praesentationsmittel_verneinung_gegenfaelle(self):
-        mobil, netz = "Mobile", "Kein I"
+        mobil, netz = "praesentation.mobilgeraet", "praesentation.netz"
         faelle = {
             # verneint: kein Befund
             "Kein Smartphone, Handy oder Tablet.": [],
@@ -492,8 +507,10 @@ class AuditBefunde(unittest.TestCase):
         self.assertEqual(check_antrag.exit_code(roh, False)[0], 1)
         ab = check_antrag.pdf_abwerten(roh)
         self.assertEqual(check_antrag.exit_code(ab, False)[0], 0)
-        self.assertTrue(all(f["stufe"] == "E" and "am Original prüfen" in f["befund"]
+        self.assertTrue(all(f["stufe"] == "E" and f["stufe_katalog"] == "P-H" and f["hinweise"] == ["pdf_unsicher"]
                             for f in ab if f["kategorie"] == "rechnen"))
+        self.assertIn("rechnen.puffer_fehlt", [f["regel"] for f in roh])
+        self.assertNotIn("rechnen.puffer_fehlt", [f["regel"] for f in ab], "ohne Tabellenstruktur nicht belastbar")
         zuviel = check_antrag.pdf_abwerten(check_antrag.analyse("Gesamt: 48 Stunden\n", 40.0)["befunde"])
         self.assertEqual(check_antrag.exit_code(zuviel, False)[0], 1, "Rahmenüberschreitung bleibt P-A")
 
@@ -698,8 +715,8 @@ class RedteamSkripte(unittest.TestCase):
 
     def test_feld_nur_mit_kommentar_ist_leer(self):
         _, r = antrag_text("# Antrag\n\n## Projektumfeld\n<!-- hier eintragen -->\n\n## Ziel\n---\n\n## Zeit\nGesamt: 40 Stunden\n")
-        self.assertEqual(sorted(f["befund"] for f in r["befunde"] if f["kategorie"] == "leeres_feld"),
-                         ["Feld „Projektumfeld“ ist leer.", "Feld „Ziel“ ist leer."])
+        self.assertEqual(sorted(f["stelle"] for f in r["befunde"] if f["regel"] == "leeres_feld.abschnitt"),
+                         ["Projektumfeld", "Ziel"])
 
     # --- check_antrag.py: Tabellen (S27–S29) ---------------------------------------------
     def test_tabellen_spaltenwahl(self):
@@ -1292,8 +1309,11 @@ class Profile(unittest.TestCase):
                 weich = [b for b in r["befunde"] if b["kategorie"] in ("inhalt", "praesentation", "text")]
                 self.assertTrue(weich)
                 self.assertFalse([b for b in weich if b["stufe"] in ("P-A", "P-H")], weich)
-                self.assertTrue(all("nicht belegt" in b["befund"] for b in weich if b["stufe"] == "E"
-                                    and b["kategorie"] in ("inhalt", "praesentation")))
+                ab = [b for b in weich if b["hinweise"]]
+                self.assertTrue(ab)
+                self.assertTrue(all(b["hinweise"] == ["nicht_uebertragbar"] and b["stufe_katalog"] == "P-H"
+                                    for b in ab), ab)
+                self.assertNotIn("nicht belegt", befund_text(r), "der Hinweis steht im Feld, nicht im Meldungstext")
 
     def test_rechen_und_rahmenbefunde_bleiben_hart(self):
         text = "# Antrag\n\nAnalyse – 8 Stunden\n- Ist (3 h)\n- Soll (4 h)\nUmsetzung – 90 Stunden\nGesamt: 98 Stunden\n"

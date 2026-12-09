@@ -53,7 +53,19 @@ from _textload import LoadError, load  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
 PROFIL = "{beruf}, {kammer} (FIAusbV 2020, Rahmen höchstens {h} h inkl. Dokumentation)"
-NICHT_UEBERTRAGBAR = " (Leipziger Prüferpraxis für FISI; für dieses Profil nicht belegt, daher Empfehlung.)"
+# Hinweise an abgewerteten Befunden: Kennung im Feld "hinweise", Wortlaut nur in der Textausgabe.
+HINWEISTEXT = {
+    "nicht_uebertragbar": "(Leipziger Prüferpraxis für FISI; für dieses Profil nicht belegt, daher Empfehlung.)",
+    "pdf_unsicher": "Aus PDF-Text abgeleitet (Tabellen kommen als Fließtext an): am Original prüfen.",
+}
+# Im PDF-Text nicht belastbar: die Aussage hängt an Zeilen, die pdftotext zerlegt.
+NUR_MIT_TABELLENSTRUKTUR = {"rechnen.puffer_fehlt"}
+
+
+def abgewertet(f: dict, hinweis: str) -> dict:
+    """Befund als Empfehlung: Stufe E, ursprüngliche Stufe und Grund bleiben sichtbar."""
+    return {**f, "stufe": "E", "stufe_katalog": f.get("stufe_katalog", f["stufe"]),
+            "hinweise": [*f["hinweise"], hinweis]}
 
 
 def lade_profile() -> dict:
@@ -77,9 +89,11 @@ def praxis_abwerten(befunde: list[dict]) -> list[dict]:
     out = []
     for f in befunde:
         if f["kategorie"] not in KAT_CALC and f["stufe"] in ("P-A", "P-H"):
-            f = {**f, "stufe": "E", "befund": f["befund"] + NICHT_UEBERTRAGBAR}
+            f = abgewertet(f, "nicht_uebertragbar")
         out.append(f)
     return out
+
+
 HOURS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b)", re.IGNORECASE)
 BULLET_RE = re.compile(r"^\s*(?:[-*•–]\s+|\d+\)\s+)")
 # Gesamtzeile: „Gesamt: 40 Stunden“, „Summe“, „Total“, „Insgesamt“, „∑ 40 h“, „Gesamtaufwand …“.
@@ -368,15 +382,16 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
     phases, totals = parsed["phases"], parsed["totals"]
     findings: list[dict] = []
 
-    def add(stufe: str, kat: str, stelle: str, befund: str) -> None:
-        findings.append({"stufe": stufe, "kategorie": kat, "stelle": stelle, "befund": befund})
+    def add(regel: str, stufe: str, zeile: int | None, stelle: str, befund: str) -> None:
+        findings.append({"regel": regel, "kategorie": regel.split(".")[0], "stufe": stufe,
+                         "zeile": zeile, "stelle": stelle, "befund": befund, "hinweise": []})
 
     # Teilaufgaben gegen Phase
     for ph in phases:
         if ph["children"]:
             s = sum(c["hours"] for c in ph["children"])
             if abs(s - ph["hours"]) > 1e-9:
-                add("P-H", "rechnen", f"Zeile {ph['line']}",
+                add("rechnen.phase_teilaufgaben", "P-H", ph["line"], "Zeitplanung",
                     f"Phase „{ph['text']}“ nennt {fmt(ph['hours'])} h, die Teilaufgaben ergeben {fmt(s)} h.")
 
     # Phasen gegen Gesamt
@@ -387,23 +402,23 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
     for t in totals:
         if abs(t["hours"] - sum_all) > 1e-9 and abs(t["hours"] - sum_core) > 1e-9:
             erwartet = f"{fmt(sum_core)} h" + (f" (mit Puffer {fmt(sum_all)} h)" if puffer else "")
-            add("P-H", "rechnen", f"Zeile {t['line']}",
+            add("rechnen.gesamtsumme", "P-H", t["line"], "Zeitplanung",
                 f"Gesamtsumme {fmt(t['hours'])} h passt nicht zu den Phasen ({erwartet}).")
     if len(totals) > 1:
-        add("E", "rechnen", "Zeitplanung",
+        add("rechnen.mehrere_summen", "E", None, "Zeitplanung",
             "Mehrere Gesamtsummen (" + ", ".join(fmt(t["hours"]) + " h" for t in totals) +
             "). Der Antrag braucht eine eindeutige Summe.")
     if puffer and totals and abs(max(t["hours"] for t in totals) - sum_all) > 1e-9 and len(totals) == 1:
-        add("E", "rechnen", "Zeitplanung", "Puffer steht im Plan, ist aber nicht in der Gesamtsumme enthalten.")
+        add("rechnen.puffer_fehlt", "E", None, "Zeitplanung", "Puffer steht im Plan, ist aber nicht in der Gesamtsumme enthalten.")
 
     # Tabellen
     tables = parse_tables(lines)
     for t in tables:
         for st in t["subtotals"]:
-            add("P-H", "rechnen", f"Zeile {st['line']}",
+            add("rechnen.tabelle_phase", "P-H", st["line"], "Zeitplanung",
                 f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die {st['art']} ergeben {fmt(st['sum'])} h.")
         if t["total"] and abs(t["total"]["hours"] - t["sum"]) > 1e-9:
-            add("P-H", "rechnen", f"Zeile {t['total']['line']}",
+            add("rechnen.tabelle_summe", "P-H", t["total"]["line"], "Zeitplanung",
                 f"Tabelle: Summenzeile {fmt(t['total']['hours'])} h, Zeilen ergeben {fmt(t['sum'])} h.")
 
     # Rahmen
@@ -414,11 +429,11 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
         candidates = [t["sum"] for t in tables]
     gesamt = max(candidates) if candidates else None
     if gesamt is None:
-        add("P-A", "rahmen", "Zeitplanung",
+        add("rahmen.keine_stunden", "P-A", None, "Zeitplanung",
             f"Keine Stundenangaben erkannt. Zeitplanung mit Stunden je Phase ist Pflichtinhalt (VO {par}). "
             "Bei PDF/DOCX: Stunden mit Einheit (h, Std., Stunden) angeben oder Quelldatei prüfen.")
     elif gesamt > max_h + 1e-9:
-        add("P-A", "rahmen", "Zeitplanung", f"Gesamtaufwand {fmt(gesamt)} h überschreitet den Rahmen von {fmt(max_h)} h.")
+        add("rahmen.ueberschritten", "P-A", None, "Zeitplanung", f"Gesamtaufwand {fmt(gesamt)} h überschreitet den Rahmen von {fmt(max_h)} h.")
 
     # Phasen aus Zeitplantabellen (Listen- und Tabellenformat nebeneinander werden beide gezeigt)
     tab_phases = [p for t in tables for p in t["phases"]]
@@ -429,7 +444,7 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
     doc_h += sum(p["hours"] for p in tab_phases if re.search(r"dokumentation", p["text"], re.I))
 
     for no, title in empty_sections(lines):
-        add("E", "leeres_feld", f"Zeile {no}", f"Feld „{title}“ ist leer.")
+        add("leeres_feld.abschnitt", "E", no, title, f"Feld „{title}“ ist leer.")
 
     # Themenabdeckung
     lower = text.lower()
@@ -438,14 +453,14 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
         hit = re.search(pat, lower)
         coverage[key] = bool(hit)
         if not hit:
-            add(stufe, "inhalt", "Inhalt", f"Kein Hinweis gefunden: {label}.")
+            add(f"inhalt.{key}", stufe, None, "Inhalt", f"Kein Hinweis gefunden: {label}.")
 
     # Präsentationsmittel
     pm_text = praesentation_abschnitt(text)
     if unverneint(pm_text, MOBIL_RE):
-        add("P-H", "praesentation", "Präsentationsmittel", "Mobile Geräte außer dem Laptop sind in der Prüfung zu deaktivieren.")
+        add("praesentation.mobilgeraet", "P-H", None, "Präsentationsmittel", "Mobile Geräte außer dem Laptop sind in der Prüfung zu deaktivieren.")
     if unverneint(pm_text, NETZ_RE):
-        add("P-H", "praesentation", "Präsentationsmittel", "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")
+        add("praesentation.netz", "P-H", None, "Präsentationsmittel", "Kein Internet/WLAN in der Prüfung. Offline-Variante vorsehen.")
 
     # Text-Hygiene
     # Zeilennummer über Zeilenanfänge (bisect) statt text.count je Treffer: sonst quadratisch.
@@ -456,10 +471,10 @@ def analyse(text: str, max_h: float, par: str = "§ 20") -> dict:
 
     for m in DOUBLE_WORD_RE.finditer(text):
         no = zeile(m.start())
-        add("P-H", "text", f"Zeile {no}", f"Doppeltes Wort „{m.group(1)}“.")
+        add("text.doppeltes_wort", "P-H", no, "Antragstext", f"Doppeltes Wort „{m.group(1)}“.")
     for m in DOUBT_RE.finditer(text):
         no = zeile(m.start())
-        add("E", "text", f"Zeile {no}", f"Zweifel/Alternative im Antragstext („{m.group(0).strip()}“). Vor Einreichung klären.")
+        add("text.zweifel", "E", no, "Antragstext", f"Zweifel/Alternative im Antragstext („{m.group(0).strip()}“). Vor Einreichung klären.")
     ph = [{"typ": m.group(1), "text": m.group(2).strip()} for m in PLACEHOLDER_RE.finditer(text)]
 
     return {
@@ -489,9 +504,6 @@ def rechnung_belastbar(r: dict, converted: bool) -> bool:
     return not converted or bool(r["gesamtzeilen"]) or bool(r["tabellen_gesamt"])
 
 
-PDF_HINWEIS = " Aus PDF-Text abgeleitet (Tabellen kommen als Fließtext an): am Original prüfen."
-
-
 def pdf_abwerten(befunde: list[dict]) -> list[dict]:
     """Rechenbefunde aus PDF-Text sind Hinweise, keine Feststellungen.
 
@@ -502,9 +514,9 @@ def pdf_abwerten(befunde: list[dict]) -> list[dict]:
     out = []
     for f in befunde:
         if f["kategorie"] == "rechnen":
-            if f["befund"].startswith("Puffer steht im Plan"):
+            if f["regel"] in NUR_MIT_TABELLENSTRUKTUR:
                 continue
-            f = {**f, "stufe": "E", "befund": f["befund"] + PDF_HINWEIS}
+            f = abgewertet(f, "pdf_unsicher")
         out.append(f)
     return out
 
@@ -597,8 +609,12 @@ def main() -> int:
     if r["doku_stunden"]:
         print(f"Dokumentation im Zeitplan: {fmt(r['doku_stunden'])} h (nur Information)")
     print("\nBefunde (Stufe nach references/antragspruefung-leipzig.md):")
-    for f in r["befunde"] or [{"stufe": "-", "stelle": "-", "befund": "keine"}]:
-        print(f"  [{f['stufe']}] {f['stelle']}: {f['befund']}")
+    if not r["befunde"]:
+        print("  [-] -: keine")
+    for f in r["befunde"]:
+        ort = f"Zeile {f['zeile']}" if f["zeile"] else f["stelle"]
+        zusatz = "".join(" " + HINWEISTEXT[h] for h in f["hinweise"])
+        print(f"  [{f['stufe']}] {ort}: {f['befund']}{zusatz}")
     if r["platzhalter"]:
         print(f"\nOffene Platzhalter: {len(r['platzhalter'])}")
     print(f"\nExit-Code {code}: {grund}.")
