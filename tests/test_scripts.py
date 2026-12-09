@@ -479,6 +479,35 @@ class Wirtschaftlichkeit(unittest.TestCase):
         finally:
             p.unlink()
 
+    def test_mengengeruest_kennt_endgeraete_und_switches(self):
+        self.assertIn("inhalt.mengengeruest", regeln(antrag_text("Projekt ohne Zahlen zum Umfang.")[1]))
+        for satz in ["Der Standort hat 38 Endgeräte.", "Betroffen sind 5 Switches.", "Die Firma hat 18 Beschäftigte."]:
+            self.assertNotIn("inhalt.mengengeruest", regeln(antrag_text(satz)[1]), satz)
+
+    def test_pdf_wortabgleich_trennung(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+        # A word broken in capitals must not swallow the lines after it.
+        pdf = "Text [[QUEL\u00ad\nLE: Microsoft Learn]]. Ursache war die Liste.\nDas Konto fehlte.\nnoch ein Satz\n"
+        soll = check_pdf.quelle_woerter("Text [[QUELLE: Microsoft Learn]]. Ursache war die Liste.\nDas Konto fehlte.\nnoch ein Satz\n")
+        self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {})
+        # A compound after a digit reads the same whether or not the PDF breaks the line there.
+        soll = check_pdf.quelle_woerter(check_pdf.einheit_abtrennen("bereits 802.1X-fähig, Dauer 4h"))
+        for pdf in ["bereits 802.1X-\n    fähig, Dauer 4 h", "bereits 802.1X-fähig, Dauer 4h"]:
+            self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {}, pdf)
+
+    def test_dezimalkomma_auf_der_kommandozeile(self):
+        self.assertIn("8.88 Monate", wirt("amort", "--investition", "1.055", "--einsparung", "166,25", "--laufend", "47,50"))
+        self.assertIn("504,58 €", wirt("strom", "--watt", "180", "--preis", "0,32"))
+        self.assertIn("512,46 €", wirt("strom", "--watt", "180", "--preis", "0.325"))
+
+    def test_kosten_menge_mal_preis(self):
+        self.assertIn("| 3 × 90,00 € | 270,00 € |", wirt("kosten", "--posten", "Einsätze:3*90"))
+
+    def test_kosten_unlesbarer_posten_bricht_ab(self):
+        r = wirt_roh("kosten", "--posten", "X:12 Stück")
+        self.assertEqual(r.returncode, 2)
+
     def test_kosten(self):
         self.assertIn("3.710,00 €", wirt("kosten", "--posten", "P:40h*15", "M:4h*55", "HW:2890"))
 
