@@ -9,6 +9,7 @@ Anlass: erster vollständiger Probelauf über die Oberfläche (frei erfundenes 8
 - **`check_antrag.py` – Mengengerüst:** erkennt auch Endgeräte, Beschäftigte, Anwender, Hosts, PCs, Notebooks, Switches, Access Points, Ports, Drucker, Telefone, Postfächer und Lizenzen.
 - **`modes/fachgespraech.md` – Rolle des Ausschusses:** Ist keine Rolle genannt, schlägt der Modus zwei bis drei zum Projekt passende Rollen vor und lässt wählen (Grundlage: `ihk-anforderungen.md` §7, Präsentation: Zielgruppe, Status V).
 - **`SKILL.md` – Ausgabesprache:** Im Probelauf schrieb ein Lauf Zwischenmeldungen und Abschlussbericht auf Englisch; die Ursache ist nicht belegt. Schritt 6 des Arbeitsablaufs legt Deutsch jetzt ausdrücklich fest.
+- **`schreibstil.md`, `check_doc.py` – fünf Muster aus der Gegenlesung des Probelaufs:** Fremdperspektive („soweit sie aus dem Projekt hervorgeht“), Prüfhilfe im Fließtext („mit `wirtschaftlichkeit.py` nachgeprüft“), Vermutung als Befund („offenbar“), ungefragter Einwand, Doppelung. Die ersten vier meldet `check_doc.py` als Hinweis. Zwei Muster folgen dem Katalog von Tobias Voßberg in der Bearbeitung des Projekts dAItsch (CC BY 4.0, Namensnennung in `schreibstil.md`).
 - **Tests:** sechs neue Regressionstests (Dezimalkomma, Menge mal Preis, unlesbarer Posten, Mengengerüst, Wortabgleich).
 
 ## 2.0.0 – 2026-12-09

@@ -53,6 +53,22 @@ def wirt(*args):
 
 
 class CheckDoc(unittest.TestCase):
+    def test_fremdperspektive_und_pruefhilfe(self):
+        """Wording that reads like a summary of someone else's notes is reported; the plain statement is not."""
+        text = ("# 1 Analyse\n\nBegründung der Punkte, soweit sie aus dem Projekt hervorgeht. "
+                "Die Rechnung habe ich mit `wirtschaftlichkeit.py` nachgeprüft. "
+                "Ein Port war offenbar nicht beschränkt. Das bedeutet nicht, dass die Lösung unsicher ist.\n\n"
+                "Ich habe NPS gewählt, weil die Kanzlei bereits zwei Domänencontroller betreibt (Tabelle 9).\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = Path(tmp) / "doku.md"
+            pfad.write_text(text, encoding="utf-8")
+            r = json.loads(subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(pfad), "--json"],
+                                          capture_output=True, text=True).stdout)
+        hits = [p["daten"]["treffer"] for p in funde(r, "floskel.")]
+        for w in ["soweit sie aus dem projekt hervorgeh", "wirtschaftlichkeit.py", "offenbar", "das bedeutet nicht, dass"]:
+            self.assertIn(w, hits)
+        self.assertEqual(len(hits), 4, hits)
+
     def test_techfehler(self):
         r = check("techfehler-doku.md")
         self.assertTrue(any(s["daten"]["berechnet"] == 41 for s in funde(r, "rechnen.summenzeile")), "Zeitplan-Summe 41≠40")

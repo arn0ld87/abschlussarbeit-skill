@@ -80,6 +80,13 @@ Kein Wort ist verboten. Störend ist der dekorative Gebrauch: „nahtlos“ ohne
 | Erfolg ohne Beleg | „erfolgreich umgesetzt“, „alle Anforderungen erfüllt“ bei zwei Tests | Soll-Ist-Vergleich |
 | Fazit-Schablone | „erfolgreich, aber Verbesserungspotenzial besteht“ | was genau offen ist |
 | Chat-Rest | „Gerne, hier ist die überarbeitete Fassung“ | löschen; der Abschnitt ist ungeprüft |
+| Fremdperspektive | „soweit sie aus dem Projekt hervorgeht“, „ist nicht belegt“ über die eigene Arbeit | der eigene Grund in der Ich- oder Neutralform; fehlt er, `[[OFFEN: …]]` statt eines Satzes darüber |
+| Prüfhilfe im Text | „mit `wirtschaftlichkeit.py` nachgeprüft“ | Rechenweg und Tabelle zeigen; das Werkzeug steht in der KI-Kennzeichnung |
+| Vermutung als Befund | „war der Port offenbar nicht beschränkt“ | was beobachtet wurde, mit Beleg; sonst `[[PRÜFEN: …]]` |
+| Ungefragter Einwand | „Das bedeutet nicht, dass …“; Verteidigung gegen Kritik, die niemand geäußert hat | streichen; die Grenze der Aussage einmal sachlich nennen |
+| Doppelung | ein Absatz wiederholt ein früheres Kapitel in anderen Worten | jede Aussage steht einmal; verweisen statt wiederholen |
+
+Die Muster „Ungefragter Einwand“ und „Doppelung“ folgen dem Katalog „KI-Sprachmuster im Deutschen vermeiden“: Sprachmuster von Tobias Voßberg (www.iplaw.lol/ki-floskeln), bearbeitet und erweitert im Projekt dAItsch (github.com/lord-helicon/daitsch), CC BY 4.0; hier gekürzt und auf Projektdokumentationen bezogen. Die drei Muster davor stammen aus dem ersten vollständigen Probelauf dieses Skills.
 
 ## Umfang
 
