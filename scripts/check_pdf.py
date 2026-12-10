@@ -40,6 +40,12 @@ def tokens(text):
     return re.findall(r"[0-9a-zäöü]+", text.replace("ß", "ss").lower())
 
 
+def einheit_abtrennen(text):
+    """„4h“ wie „4 h“ lesen, in Quelle und PDF gleich. Nicht vor einem Bindestrich: „802.1X-fähig“
+    bleibt ein Wort, sonst hängt das Ergebnis davon ab, ob das PDF dort umbricht."""
+    return re.sub(r"(\d)([a-zA-Z]{1,3})\b(?![-‐‑­]\s*\w)", r"\1 \2", text)
+
+
 def quelle_woerter(md):
     """Wörter der Quelle, die im PDF als Text stehen müssen."""
     md = re.sub(r"\A---\n.*?\n---\n", "", md, flags=re.S)                 # Front-Matter steht auf dem Deckblatt
@@ -56,10 +62,15 @@ def pdf_woerter(text):
     text = text.replace("\f", "\n")
     # Silbentrennung zurücknehmen. Nach einem weichen Trennzeichen geht das Wort klein weiter;
     # liegt ein Seitenwechsel dazwischen, stehen Fuß- und Kopfzeile im Weg und werden übersprungen.
-    text = re.sub(r"­[ \t]*\n(?:[^\n]*\n){0,6}?[ \t]*(?=[a-zäöüß])", "", text)
+    # Nur dann Zeilen überspringen, wenn die nächste Zeile das Wort nicht fortsetzt: Ein groß
+    # geschriebenes Wort („[[QUEL-LE“) geht groß weiter, und ohne diese Prüfung fielen die
+    # folgenden Zeilen als vermeintliche Fuß- und Kopfzeile weg.
+    # Endet das Bruchstück klein, kann eine groß beginnende Zeile nur Kopf- oder Fußzeile sein
+    # („IHK …“) und hält das Überspringen nicht auf.
+    text = re.sub(r"(?:(?<=[a-zäöüß])­[ \t]*\n|­[ \t]*\n(?![ \t]*[A-ZÄÖÜ]{2}))"
+                  r"(?:[^\n]*\n){0,6}?[ \t]*(?=[a-zäöüß])", "", text)
     text = re.sub(r"[-‐‑­]\n\s*(?=\w)", "", text)
-    text = re.sub(r"(\d)([a-zA-Z]{1,3})\b", r"\1 \2", text)               # „4h“ der Entnahme = „4 h“
-    return collections.Counter(tokens(text))
+    return collections.Counter(tokens(einheit_abtrennen(text)))
 
 
 def fehlende_woerter(soll, texte):
@@ -198,7 +209,7 @@ def main():
 
     if a.quelle:
         md = Path(a.quelle).read_text(encoding="utf-8", errors="replace")
-        soll = quelle_woerter(re.sub(r"(\d)([a-zA-Z]{1,3})\b", r"\1 \2", md))
+        soll = quelle_woerter(einheit_abtrennen(md))
         fehlt = fehlende_woerter(soll, [text, lauf("pdftotext", "-raw", str(pdf), "-").stdout])
         ergebnis["woerter_quelle"] = sum(soll.values())
         ergebnis["woerter_fehlen"] = dict(sorted(fehlt.items()))

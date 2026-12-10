@@ -5,7 +5,7 @@ Unterbefehle:
   amort  --investition 4200 --einsparung 350 [--laufend 40] [--periode Monat]
          Statische Amortisation: Investition / (Einsparung - laufende Zusatzkosten)
   kosten --posten "Prüfling:40h*15" "Fachgespräche:4h*55" "Hardware:1890"
-         Projektkosten aus Posten (Stunden*Satz oder Betrag)
+         Projektkosten aus Posten (Stunden*Satz, Menge*Preis oder Betrag)
   nwa    datei.csv
          Nutzwertanalyse. CSV: Kriterium;Gewicht;Alternative1;Alternative2;...
          Gewicht in % (Summe 100, "30" oder "30 %"), Punkte je Alternative.
@@ -45,10 +45,20 @@ class Eingabefehler(Exception):
 
 def num(s: str) -> float:
     """Zahl nach derselben Regel wie die Prüfskripte; Unlesbares bricht hier ab."""
-    x = zahl(re.sub(r"[€%\u00a0\s]", "", s))
+    roh = re.sub(r"[€%\u00a0\s]", "", s)
+    # Nur eine Zahl: „3*90“ oder „12 Stück“ dürfen nicht still zu 390 oder 12 werden.
+    x = zahl(roh) if re.fullmatch(r"-?[\d.,]+", roh) else None
     if x is None or not math.isfinite(x):
         raise Eingabefehler(f"„{s.strip()}“ ist keine lesbare Zahl.")
     return x
+
+
+def arg_zahl(s: str) -> float:
+    """Zahl als Kommandozeilenwert: dieselbe Schreibweise wie in Posten und CSV (14,02 und 1.890,50)."""
+    try:
+        return num(s)
+    except Eingabefehler as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
 def cmd_amort(a):
@@ -72,12 +82,12 @@ def cmd_kosten(a):
     print("| Posten | Rechnung | Betrag |\n|---|---|---|")
     for p in a.posten:
         if ":" not in p:
-            raise Eingabefehler(f"Posten „{p}“ braucht die Form Name:Betrag oder Name:Stunden h*Satz.")
+            raise Eingabefehler(f"Posten „{p}“ braucht die Form Name:Betrag, Name:Stunden h*Satz oder Name:Menge*Preis.")
         name, expr = p.split(":", 1)
-        m = re.fullmatch(r"\s*([\d.,]+)\s*h\s*\*\s*([\d.,]+)\s*", expr)
+        m = re.fullmatch(r"\s*([\d.,]+)\s*(h?)\s*[*x×]\s*([\d.,]+)\s*€?\s*", expr)
         if m:
-            h, rate = num(m.group(1)), num(m.group(2))
-            val, calc = h * rate, f"{h:g} h × {eur(rate)}"
+            menge, rate = num(m.group(1)), num(m.group(3))
+            val, calc = menge * rate, f"{menge:g}{' h' if m.group(2) else ''} × {eur(rate)}"
         else:
             val, calc = num(expr), "Betrag"
         total += val
@@ -164,9 +174,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("amort")
-    p.add_argument("--investition", type=float, required=True)
-    p.add_argument("--einsparung", type=float, required=True)
-    p.add_argument("--laufend", type=float, default=0.0)
+    p.add_argument("--investition", type=arg_zahl, required=True)
+    p.add_argument("--einsparung", type=arg_zahl, required=True)
+    p.add_argument("--laufend", type=arg_zahl, default=0.0)
     p.add_argument("--periode", default="Monat")
     p.set_defaults(fn=cmd_amort)
     p = sub.add_parser("kosten")
@@ -181,9 +191,9 @@ def main():
     p.add_argument("--alt", action="append", required=True)
     p.set_defaults(fn=cmd_tco)
     p = sub.add_parser("strom")
-    p.add_argument("--watt", type=float, required=True)
-    p.add_argument("--stunden", type=float, default=8760)
-    p.add_argument("--preis", type=float, required=True)
+    p.add_argument("--watt", type=arg_zahl, required=True)
+    p.add_argument("--stunden", type=arg_zahl, default=8760)
+    p.add_argument("--preis", type=arg_zahl, required=True)
     p.set_defaults(fn=cmd_strom)
     a = ap.parse_args()
     try:

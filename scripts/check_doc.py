@@ -60,6 +60,13 @@ PHRASES = [
     (r"(hohe|hoher|hohen) skalierbarkeit", "Skalierbar bis wohin? Messgröße nennen"),
     (r"\bäußerst\b", "Verstärker ohne Inhalt"),
     (r"erwartungen (übertroffen|übertrifft)", "Unbelegte Erfolgsbehauptung"),
+    # Found in the first full trial run: text that reads like a summary of someone else's notes.
+    (r"soweit (sie|es|er|dies) aus (dem projekt|den unterlagen|den notizen|der akte) hervorgeh",
+     "Fremdperspektive – die eigene Begründung nennen oder die Lücke als [[OFFEN: …]] markieren"),
+    (r"\b(wirtschaftlichkeit|check_doc|check_antrag|check_pdf)\.py\b",
+     "Prüfhilfe im Fließtext – Rechenweg zeigen; Werkzeuge gehören in die KI-Kennzeichnung"),
+    (r"\b(offenbar|anscheinend|vermutlich)\b", "Vermutung – Beobachtung belegen oder als [[PRÜFEN: …]] markieren"),
+    (r"das (bedeutet|heißt) nicht,? dass|damit ist nicht gesagt", "Einwand, den niemand erhoben hat – streichen oder den Einwand nennen"),
 ]
 
 # Gruppe "wert" ist der mutmaßliche Geheimwert. Geprüft wird der Wert, nicht die ganze Zeile:

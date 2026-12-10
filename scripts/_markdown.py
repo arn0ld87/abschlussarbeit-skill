@@ -61,7 +61,7 @@ def zahl(text: str) -> float | None:
     """Zahl in deutscher Schreibweise, auch mit Einheit oder „ca.“ („2 Std.“, „1.200,50 €“).
 
     Komma ist Dezimaltrenner; ein Punkt vor genau drei Ziffern ist Tausendertrenner („1.200“
-    ist 1200, „1.5“ ist 1,5). None, wenn der Text keine einzelne Zahl ist.
+    ist 1200, „1.5“ und „0.325“ sind Dezimalzahlen). None, wenn der Text keine einzelne Zahl ist.
     """
     m = ZAHL_RE.fullmatch(text.strip().replace("*", "").strip())
     if not m:
@@ -71,7 +71,7 @@ def zahl(text: str) -> float | None:
         return None
     if "," in s:
         s = s.replace(".", "").replace(",", ".")
-    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+    elif re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", s):   # „0.325“ ist keine Tausendergruppe
         s = s.replace(".", "")
     try:
         return float(s.replace(" ", ""))

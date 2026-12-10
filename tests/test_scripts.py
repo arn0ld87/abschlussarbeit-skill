@@ -53,6 +53,22 @@ def wirt(*args):
 
 
 class CheckDoc(unittest.TestCase):
+    def test_fremdperspektive_und_pruefhilfe(self):
+        """Wording that reads like a summary of someone else's notes is reported; the plain statement is not."""
+        text = ("# 1 Analyse\n\nBegründung der Punkte, soweit sie aus dem Projekt hervorgeht. "
+                "Die Rechnung habe ich mit `wirtschaftlichkeit.py` nachgeprüft. "
+                "Ein Port war offenbar nicht beschränkt. Das bedeutet nicht, dass die Lösung unsicher ist.\n\n"
+                "Ich habe NPS gewählt, weil die Kanzlei bereits zwei Domänencontroller betreibt (Tabelle 9).\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            pfad = Path(tmp) / "doku.md"
+            pfad.write_text(text, encoding="utf-8")
+            r = json.loads(subprocess.run([sys.executable, str(ROOT / "scripts/check_doc.py"), str(pfad), "--json"],
+                                          capture_output=True, text=True).stdout)
+        hits = [p["daten"]["treffer"] for p in funde(r, "floskel.")]
+        for w in ["soweit sie aus dem projekt hervorgeh", "wirtschaftlichkeit.py", "offenbar", "das bedeutet nicht, dass"]:
+            self.assertIn(w, hits)
+        self.assertEqual(len(hits), 4, hits)
+
     def test_techfehler(self):
         r = check("techfehler-doku.md")
         self.assertTrue(any(s["daten"]["berechnet"] == 41 for s in funde(r, "rechnen.summenzeile")), "Zeitplan-Summe 41≠40")
@@ -478,6 +494,39 @@ class Wirtschaftlichkeit(unittest.TestCase):
             self.assertIn("WARNUNG", wirt("nwa", str(p)))
         finally:
             p.unlink()
+
+    def test_mengengeruest_kennt_endgeraete_und_switches(self):
+        self.assertIn("inhalt.mengengeruest", regeln(antrag_text("Projekt ohne Zahlen zum Umfang.")[1]))
+        for satz in ["Der Standort hat 38 Endgeräte.", "Betroffen sind 5 Switches.", "Die Firma hat 18 Beschäftigte."]:
+            self.assertNotIn("inhalt.mengengeruest", regeln(antrag_text(satz)[1]), satz)
+
+    def test_pdf_wortabgleich_trennung(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+        # A word broken in capitals must not swallow the lines after it.
+        pdf = "Text [[QUEL\u00ad\nLE: Microsoft Learn]]. Ursache war die Liste.\nDas Konto fehlte.\nnoch ein Satz\n"
+        soll = check_pdf.quelle_woerter("Text [[QUELLE: Microsoft Learn]]. Ursache war die Liste.\nDas Konto fehlte.\nnoch ein Satz\n")
+        self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {})
+        # A page break inside a lowercase word: footer and an uppercase header are skipped.
+        pdf = "Die Netz\u00ad\nIHK Projektdokumentation\nSeite 3 von 9\nwerkdose ist gepatcht.\n"
+        soll = check_pdf.quelle_woerter("Die Netzwerkdose ist gepatcht.")
+        self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {})
+        # A compound after a digit reads the same whether or not the PDF breaks the line there.
+        soll = check_pdf.quelle_woerter(check_pdf.einheit_abtrennen("bereits 802.1X-fähig, Dauer 4h"))
+        for pdf in ["bereits 802.1X-\n    fähig, Dauer 4 h", "bereits 802.1X-fähig, Dauer 4h"]:
+            self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {}, pdf)
+
+    def test_dezimalkomma_auf_der_kommandozeile(self):
+        self.assertIn("8.88 Monate", wirt("amort", "--investition", "1.055", "--einsparung", "166,25", "--laufend", "47,50"))
+        self.assertIn("504,58 €", wirt("strom", "--watt", "180", "--preis", "0,32"))
+        self.assertIn("512,46 €", wirt("strom", "--watt", "180", "--preis", "0.325"))
+
+    def test_kosten_menge_mal_preis(self):
+        self.assertIn("| 3 × 90,00 € | 270,00 € |", wirt("kosten", "--posten", "Einsätze:3*90"))
+
+    def test_kosten_unlesbarer_posten_bricht_ab(self):
+        r = wirt_roh("kosten", "--posten", "X:12 Stück")
+        self.assertEqual(r.returncode, 2)
 
     def test_kosten(self):
         self.assertIn("3.710,00 €", wirt("kosten", "--posten", "P:40h*15", "M:4h*55", "HW:2890"))

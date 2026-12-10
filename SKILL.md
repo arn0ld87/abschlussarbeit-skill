@@ -42,7 +42,7 @@ Standardprofil ist **Fachinformatiker/-in Systemintegration, Verordnung 2020, IH
 3. **Modus wählen und nennen** (Liste unten), dann `modes/<modus>.md` lesen. Ende: Modusdatei ist gelesen. Sie beginnt mit „Lade:“; lies genau diese Dateien, keine weiteren auf Verdacht.
 4. **Nur Fehlendes erfragen** – gebündelt, höchstens 5–7 Fragen pro Runde, wichtigste zuerst; Nebensächliches mit Platzhaltern überbrücken. Fehlt die Eingabe ganz, gilt die Zeile „Ohne Eingabe:“ der Modusdatei.
 5. **Ablauf der Modusdatei ausführen**, Schritt für Schritt bis zum genannten Ende jedes Schritts. Widersprüche zwischen Vorgaben benennen, nicht selbst auflösen.
-6. **Ausgabe:** Ergebnis, offene Punkte, nächster sinnvoller Schritt. Ende: Die Projektakte ist um neue Fakten und offene Punkte ergänzt, falls es eine gibt.
+6. **Ausgabe (auf Deutsch):** Ergebnis, offene Punkte, nächster sinnvoller Schritt. Ende: Die Projektakte ist um neue Fakten und offene Punkte ergänzt, falls es eine gibt.
 
 Steigt der Nutzer mitten ein („prüf meinen Antrag“), beginne beim passenden Modus und hole nur nach, was fehlt. Übernimm seine Anrede (duzt er, dann „du“; sonst „Sie“); Abgabetexte sind unpersönlich bzw. in der vom Prüfling gewählten Ich-/Neutralform. Soll ein einzelner Abschnitt geändert werden, ändere in der Datei nur diesen (ohne Dateizugriff nur ihn ausgeben) und nenne Folgen für andere Stellen (z. B. geänderte Stundenzahl → Zeitplan, Soll-Ist-Vergleich, Fazit) als Hinweis, statt still mitzuändern.
 

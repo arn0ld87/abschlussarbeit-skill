@@ -168,7 +168,9 @@ TOPICS = [
     ("kundendoku", "Admin-/Benutzer-/Kundendokumentation", r"runbook|anwenderanleitung|benutzerdokumentation|administratordokumentation|admindoku|betriebshandbuch|kundendokumentation|endbenutzer", "P-H"),
     ("intern_extern", "Intern/extern bzw. Auftraggeber", r"\bintern(e[rsnm]?)?\b|\bextern(e[rsnm]?)?\b|auftraggeber|\bkunde", "P-H"),
     ("mengengeruest", "Mengengerüst (Zahl der Nutzer/Geräte/Server …)",
-     r"\b\d+\s*(nutzer|benutzer|clients?|server|vms?|standorte?|mitarbeiter|geräte|endpunkte|knoten|arbeitsplätze|accounts?)", "P-H"),
+     r"\b\d+\s*(nutzer|benutzer|anwender|clients?|server|vms?|hosts?|standorte?|mitarbeiter|beschäftigte|geräte|endgeräte|endpunkte"
+     r"|knoten|arbeitsplätze|arbeitsplatzrechner|pcs?|notebooks?|switch(e[sn]?)?|access[- ]?points?|ports?|drucker|telefone"
+     r"|postfächer|lizenzen|accounts?)", "P-H"),
     ("praesentationsmittel", "Präsentationsmittel angegeben", r"präsentationsmittel", "V"),
 ]
 
