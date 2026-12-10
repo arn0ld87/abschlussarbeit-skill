@@ -507,6 +507,10 @@ class Wirtschaftlichkeit(unittest.TestCase):
         pdf = "Text [[QUEL\u00ad\nLE: Microsoft Learn]]. Ursache war die Liste.\nDas Konto fehlte.\nnoch ein Satz\n"
         soll = check_pdf.quelle_woerter("Text [[QUELLE: Microsoft Learn]]. Ursache war die Liste.\nDas Konto fehlte.\nnoch ein Satz\n")
         self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {})
+        # A page break inside a lowercase word: footer and an uppercase header are skipped.
+        pdf = "Die Netz\u00ad\nIHK Projektdokumentation\nSeite 3 von 9\nwerkdose ist gepatcht.\n"
+        soll = check_pdf.quelle_woerter("Die Netzwerkdose ist gepatcht.")
+        self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {})
         # A compound after a digit reads the same whether or not the PDF breaks the line there.
         soll = check_pdf.quelle_woerter(check_pdf.einheit_abtrennen("bereits 802.1X-fähig, Dauer 4h"))
         for pdf in ["bereits 802.1X-\n    fähig, Dauer 4 h", "bereits 802.1X-fähig, Dauer 4h"]:

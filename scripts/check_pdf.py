@@ -65,7 +65,10 @@ def pdf_woerter(text):
     # Nur dann Zeilen überspringen, wenn die nächste Zeile das Wort nicht fortsetzt: Ein groß
     # geschriebenes Wort („[[QUEL-LE“) geht groß weiter, und ohne diese Prüfung fielen die
     # folgenden Zeilen als vermeintliche Fuß- und Kopfzeile weg.
-    text = re.sub(r"­[ \t]*\n(?![ \t]*[A-ZÄÖÜ]{2})(?:[^\n]*\n){0,6}?[ \t]*(?=[a-zäöüß])", "", text)
+    # Endet das Bruchstück klein, kann eine groß beginnende Zeile nur Kopf- oder Fußzeile sein
+    # („IHK …“) und hält das Überspringen nicht auf.
+    text = re.sub(r"(?:(?<=[a-zäöüß])­[ \t]*\n|­[ \t]*\n(?![ \t]*[A-ZÄÖÜ]{2}))"
+                  r"(?:[^\n]*\n){0,6}?[ \t]*(?=[a-zäöüß])", "", text)
     text = re.sub(r"[-‐‑­]\n\s*(?=\w)", "", text)
     return collections.Counter(tokens(einheit_abtrennen(text)))
 
