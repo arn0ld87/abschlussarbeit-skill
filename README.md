@@ -1,5 +1,16 @@
 # Skill `abschlussarbeit`
 
+> [!IMPORTANT]
+> **Umgezogen:** Der Skill wird jetzt im Repository [FiSi_GUI](https://github.com/arn0ld87/FiSi_GUI) gepflegt, im Ordner [`facharbeit/abschlussarbeit`](https://github.com/arn0ld87/FiSi_GUI/tree/main/facharbeit/abschlussarbeit). Dort liegt die aktuelle Version, zusammen mit der grafischen Oberfläche. Dieses Repository bleibt auf dem Stand 2.0.1 und bekommt keine Updates mehr. Fehler und Wünsche bitte [dort melden](https://github.com/arn0ld87/FiSi_GUI/issues).
+>
+> Neu installieren:
+>
+> ```bash
+> git clone https://github.com/arn0ld87/FiSi_GUI.git
+> cd FiSi_GUI/facharbeit/abschlussarbeit
+> ln -sfn "$(pwd)" ~/.claude/skills/abschlussarbeit
+> ```
+
 [![CI](https://github.com/arn0ld87/abschlussarbeit-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/arn0ld87/abschlussarbeit-skill/actions/workflows/ci.yml) · [English overview](README.en.md) · [Mitmachen](CONTRIBUTING.md)
 
 Begleiter für Fachinformatiker/-innen Systemintegration (Ausbildung und Umschulung, AO 2020) bei schulischen Facharbeiten, dem IHK-Abschlussprojekt und technischen Dokumentationen. Schwerpunkt sind die Vorgaben der IHK zu Leipzig, Stand 23.10.2026.

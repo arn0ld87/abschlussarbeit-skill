@@ -1,5 +1,8 @@
 # `abschlussarbeit`: a Claude Skill for the German IT apprenticeship final project
 
+> [!IMPORTANT]
+> **Moved:** this skill is now maintained in [FiSi_GUI](https://github.com/arn0ld87/FiSi_GUI), in the folder [`facharbeit/abschlussarbeit`](https://github.com/arn0ld87/FiSi_GUI/tree/main/facharbeit/abschlussarbeit). This repository stays at version 2.0.1 and gets no further updates. Please [report issues there](https://github.com/arn0ld87/FiSi_GUI/issues).
+
 [Deutsche Dokumentation](README.md) · [Contributing](CONTRIBUTING.md)
 
 In Germany, IT specialists (*Fachinformatiker*) finish their vocational training with an exam run by the regional Chamber of Industry and Commerce (IHK). Half of the final grade comes from one company project: a written proposal, 40 to 80 hours of project work, a documentation, a presentation and an oral defence. This skill guides candidates through that process.
@@ -33,8 +36,8 @@ For any other combination the skill applies the regulation, labels chamber-speci
 ## Install
 
 ```bash
-git clone https://github.com/arn0ld87/abschlussarbeit-skill.git
-cd abschlussarbeit-skill
+git clone https://github.com/arn0ld87/FiSi_GUI.git
+cd FiSi_GUI/facharbeit/abschlussarbeit
 ln -s "$(pwd)" ~/.claude/skills/abschlussarbeit
 ```
 
